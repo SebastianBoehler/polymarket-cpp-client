@@ -98,6 +98,32 @@ namespace
               "a late earlier-stage event must not replace a final status");
     }
 
+    // NEX: events arrive out of order, CONFIRMED is the only final state, a
+    // FAILED can be followed by CONFIRMED, and a second CONFIRMED can carry a
+    // new hash.
+    void test_out_of_order_settlement_updates()
+    {
+        TradeStatusTracker tracker;
+        tracker.record(trade_event("late-failed", "CONFIRMED", "0x11"));
+        tracker.record(trade_event("late-failed", "FAILED"));
+        const auto confirmed = tracker.latest("late-failed");
+        check(confirmed && confirmed->status == "CONFIRMED" &&
+                  confirmed->transaction_hash == "0x11",
+              "a FAILED arriving after CONFIRMED must not replace it");
+
+        tracker.record(trade_event("retried", "FAILED"));
+        tracker.record(trade_event("retried", "MATCHED"));
+        const auto still_failed = tracker.latest("retried");
+        tracker.record(trade_event("retried", "CONFIRMED", "0x22"));
+        tracker.record(trade_event("retried", "CONFIRMED", "0x33"));
+        tracker.record(trade_event("retried", "MATCHED"));
+        const auto retried = tracker.latest("retried");
+        check(still_failed && still_failed->status == "FAILED",
+              "a MATCHED arriving after FAILED must be ignored");
+        check(retried && retried->status == "CONFIRMED" && retried->transaction_hash == "0x33",
+              "CONFIRMED must follow FAILED and a later CONFIRMED must update the hash");
+    }
+
     void test_sparse_stream_confirmation_resolves_final_hash()
     {
         for (const auto &hash_fields :
@@ -266,6 +292,7 @@ int main()
 {
     test_stream_confirmation_needs_no_rest();
     test_final_status_is_sticky();
+    test_out_of_order_settlement_updates();
     test_sparse_stream_confirmation_resolves_final_hash();
     test_rest_confirmation_without_hash_keeps_waiting();
     test_missing_hash_timeout_and_lookup_error();

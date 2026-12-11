@@ -30,6 +30,19 @@ namespace polymarket
             trade.trader_side = event.trader_side;
             return trade;
         }
+
+        // Events can arrive out of order. CONFIRMED is the only final state:
+        // a FAILED can still be followed by CONFIRMED, and a second CONFIRMED
+        // can carry a new hash, but nothing else replaces CONFIRMED. Stages
+        // before settlement never replace FAILED.
+        bool supersedes(const std::string &current, const std::string &incoming)
+        {
+            const auto status = detail::normalized_trade_status(current);
+            if (status == "CONFIRMED")
+                return detail::normalized_trade_status(incoming) == "CONFIRMED";
+            if (status == "FAILED") return detail::is_settled_trade_status(incoming);
+            return true;
+        }
     } // namespace
 
     TradeStatusTracker::TradeStatusTracker(std::size_t capacity) : capacity_(capacity)
@@ -56,9 +69,7 @@ namespace polymarket
             }
             else
             {
-                if (detail::is_settled_trade_status(existing->second.status) &&
-                    !detail::is_settled_trade_status(trade.status))
-                    return;
+                if (!supersedes(existing->second.status, trade.status)) return;
                 existing->second = to_trade(trade);
             }
             ++version_;

@@ -44,6 +44,11 @@ namespace polymarket
     };
 
     // Trade lifecycle event (MATCHED, MINED, CONFIRMED, RETRYING, FAILED).
+    // On NEX a trade ID covers one settlement group, not one fill, and there
+    // is no MINED: trades go from MATCHED to CONFIRMED or FAILED, a FAILED can
+    // still be followed by CONFIRMED, and events can arrive out of order.
+    // Key state on the trade ID and ignore stages older than the latest seen
+    // (TradeStatusTracker does).
     struct UserTradeEvent
     {
         std::string id;

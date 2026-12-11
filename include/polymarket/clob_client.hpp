@@ -271,13 +271,16 @@ namespace polymarket
         std::optional<Trade> get_trade(const std::string &trade_id);
         Result<std::optional<Trade>> get_trade_result(const std::string &trade_id);
 
-        // Blocks until every fill in `order.trade_ids` is CONFIRMED or FAILED,
-        // polling get_trade_result. Confirmed fills must have a final hash.
+        // Blocks until every fill in `order.trade_ids` (one ID per settlement
+        // group on NEX) is CONFIRMED or FAILED, polling get_trade_result.
+        // Confirmed fills must have a final hash.
         // Covers only the fills matched when the order was posted, not later
         // fills of a remainder resting on the book.
         // Fails with Timeout while fills are still settling (the order itself
         // is unaffected), TransactionFailed when every fill failed, or the
-        // error of the first trade lookup that fails.
+        // error of the first trade lookup that fails. NEX can still confirm a
+        // FAILED fill later, so reconcile through get_trade before treating
+        // it as void.
         Result<OrderSettlement> wait_for_order_fill_settlement(
             const OrderResponse &order,
             std::chrono::milliseconds timeout = std::chrono::seconds(30),

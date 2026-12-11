@@ -17,8 +17,9 @@ namespace polymarket::detail
         return normalized;
     }
 
-    // CONFIRMED is final on-chain; FAILED never will be. Earlier statuses
-    // (MATCHED, MINED, RETRYING) can still change their transaction hash.
+    // CONFIRMED is final on-chain. FAILED ends a settlement attempt, though
+    // NEX can still confirm it later. Earlier statuses (MATCHED, MINED,
+    // RETRYING) can still change their transaction hash.
     inline bool is_settled_trade_status(const std::string &status)
     {
         const auto normalized = normalized_trade_status(status);

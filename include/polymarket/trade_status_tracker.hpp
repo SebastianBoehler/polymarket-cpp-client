@@ -24,8 +24,9 @@ namespace polymarket
     //
     // Keep the tracker alive until the stream is stopped. It remembers the most
     // recent `capacity` trades; forgotten trades are resolved through REST.
-    // CONFIRMED and FAILED are final, so a later earlier-stage event never
-    // replaces them.
+    // Updates may arrive out of order. An earlier stage never replaces FAILED
+    // or CONFIRMED, and only another CONFIRMED (with a new hash) replaces
+    // CONFIRMED; a FAILED can still be followed by CONFIRMED.
     class TradeStatusTracker
     {
       public:
