@@ -173,6 +173,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
             for (const auto &resolution : detail::parse_data_resolutions(body))
             {
                 if (resolution.status.empty() || resolution.last_updated_at <= 0) std::abort();
+                if (resolution.uma && resolution.uma->state.empty()) std::abort();
             }
         });
     parse_or_reject([&] { (void)detail::parse_data_trader_leaderboard_page(body); });

@@ -125,6 +125,89 @@ namespace
               "resolution variants must parse");
     }
 
+    nlohmann::json uma_row(std::size_t index)
+    {
+        return nlohmann::json::parse(data_fixtures::data_uma_resolutions).at("data").at(index);
+    }
+
+    void expect_uma_rejected(const std::string &name, const nlohmann::json &uma)
+    {
+        auto row = uma_row(1);
+        row["uma"] = uma;
+        expect_rejected(name, [&] { (void)detail::parse_data_resolution(row); });
+    }
+
+    void test_uma_resolutions()
+    {
+        const auto rows = detail::parse_data_resolutions(data_fixtures::data_uma_resolutions);
+        check(rows.size() == 2, "recorded UMA resolutions must parse");
+        const auto &waiting = rows.at(0);
+        check(waiting.status == "active" && waiting.question_id.starts_with("0x8b33a972") &&
+                  waiting.log_index == 446 && !waiting.transaction_hash.empty() && waiting.uma &&
+                  waiting.uma->state == "requested" && waiting.uma->cycle == 1 &&
+                  waiting.uma->requested_at == 1797006648 &&
+                  waiting.uma->request_transaction_hash == waiting.transaction_hash &&
+                  waiting.uma->request_log_index == 446 && !waiting.uma->proposal &&
+                  !waiting.uma->dispute && waiting.uma->proposal_count == 0 &&
+                  !waiting.uma->settled_price,
+              "a market awaiting a UMA proposal must parse its request");
+        const auto &settled = rows.at(1);
+        check(settled.status == "resolved" && settled.reporter == "UMA_OO" && settled.uma &&
+                  settled.uma->state == "settled" && settled.uma->requested_at == 1796936025 &&
+                  settled.uma->proposal && near(settled.uma->proposal->price, 1e18) &&
+                  settled.uma->proposal->proposer == "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" &&
+                  settled.uma->proposal->proposed_at == 1796998078 &&
+                  settled.uma->proposal->expires_at == 1797005278 &&
+                  settled.uma->proposal->log_index == 235 &&
+                  near(settled.uma->settled_price, 1e18) && settled.uma->proposal_count == 1 &&
+                  settled.uma->dispute_count == 0,
+              "a settled UMA request must parse its proposal and price");
+        for (const auto &resolution :
+             detail::parse_data_resolutions(data_fixtures::data_resolutions))
+            check(!resolution.uma, "a resolution without UMA data must leave uma unset");
+
+        // A disputed second cycle, shaped after the Data API OpenAPI schema.
+        auto disputed = uma_row(1);
+        auto &uma = disputed["uma"];
+        uma["state"] = "disputed";
+        uma["cycle"] = 2;
+        uma["dispute"] = {{"disputer", "0x" + std::string(40, 'b')},
+                          {"disputed_at", "2026-12-11T15:00:00Z"},
+                          {"transaction_hash", "0x" + std::string(64, '6')},
+                          {"log_index", 12}};
+        uma["proposal_count"] = 2;
+        uma["dispute_count"] = 1;
+        uma["settled_price"] = nullptr;
+        uma["request_log_index"] = nullptr;
+        disputed["was_disputed"] = true;
+        const auto variant = detail::parse_data_resolution(disputed);
+        check(variant.was_disputed && variant.uma && variant.uma->state == "disputed" &&
+                  variant.uma->cycle == 2 && variant.uma->dispute &&
+                  variant.uma->dispute->disputed_at == 1797001200 &&
+                  variant.uma->dispute->log_index == 12 && variant.uma->dispute_count == 1 &&
+                  !variant.uma->settled_price && !variant.uma->request_log_index,
+              "a disputed UMA request must parse its dispute");
+        disputed["uma"] = nullptr;
+        check(!detail::parse_data_resolution(disputed).uma, "a null uma must read as unset");
+
+        auto unknown = uma_row(1)["uma"];
+        unknown["state"] = "closed";
+        expect_uma_rejected("an unknown UMA state", unknown);
+        expect_uma_rejected("a UMA list", nlohmann::json::array());
+        auto no_price = uma_row(1)["uma"];
+        no_price["proposal"].erase("price");
+        expect_uma_rejected("a proposal without a price", no_price);
+        auto bad_dispute = uma_row(1)["uma"];
+        bad_dispute["dispute"] = {{"disputer", "0x1"},
+                                  {"disputed_at", "2026-12-11T15:00:00Z"},
+                                  {"transaction_hash", "0x2"},
+                                  {"log_index", "x"}};
+        expect_uma_rejected("a dispute with a text log index", bad_dispute);
+        auto no_request = uma_row(1)["uma"];
+        no_request.erase("requested_at");
+        expect_uma_rejected("a UMA request without its time", no_request);
+    }
+
     void test_malformed_input()
     {
         expect_resolution_rejected("an unknown status", "status", "settled");
@@ -168,6 +251,7 @@ int main()
     test_recorded_holders();
     test_market_reads();
     test_recorded_resolutions();
+    test_uma_resolutions();
     test_malformed_input();
     return check_support::finish("test_data_analytics_parsing");
 }
