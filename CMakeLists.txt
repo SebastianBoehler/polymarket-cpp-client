@@ -215,6 +215,7 @@ set(POLYMARKET_CLIENT_SOURCES
     src/clob_parsing.cpp
     src/clob_position_pages.cpp
     src/clob_positions.cpp
+    src/clob_price_history.cpp
     src/clob_rewards_parsing.cpp
     src/clob_trade_parsing.cpp
     src/oracle_watcher.cpp

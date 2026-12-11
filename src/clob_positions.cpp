@@ -42,29 +42,29 @@ namespace polymarket
     }
 
     Paginator<ClobClient::Position> ClobClient::positions_pager(const std::string &user_address,
-                                                                size_t start_offset)
+                                                                const PageRequest &resume)
     {
         return detail::position_paginator(
             position_address(*this, user_address), detail::PositionFilter::all,
             [this](const std::string &path) { return read([&] { return data_http_.get(path); }); },
-            start_offset);
+            resume);
     }
 
     Paginator<ClobClient::Position>
-    ClobClient::redeemable_positions_pager(const std::string &user_address, size_t start_offset)
+    ClobClient::redeemable_positions_pager(const std::string &user_address, const PageRequest &resume)
     {
         return detail::position_paginator(
             position_address(*this, user_address), detail::PositionFilter::redeemable,
             [this](const std::string &path) { return read([&] { return data_http_.get(path); }); },
-            start_offset);
+            resume);
     }
 
     Paginator<ClobClient::Position>
-    ClobClient::mergeable_positions_pager(const std::string &user_address, size_t start_offset)
+    ClobClient::mergeable_positions_pager(const std::string &user_address, const PageRequest &resume)
     {
         return detail::position_paginator(
             position_address(*this, user_address), detail::PositionFilter::mergeable,
             [this](const std::string &path) { return read([&] { return data_http_.get(path); }); },
-            start_offset);
+            resume);
     }
 }

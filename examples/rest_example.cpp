@@ -159,7 +159,7 @@ int main()
             std::cout << "    Mergeable: " << (pos.mergeable ? "Yes" : "No") << "\n";
         }
 
-        // Get redeemable positions (market resolved, user holds winning outcome)
+        // Get resolved positions awaiting redemption
         auto redeemable = client.get_redeemable_positions();
         std::cout << "\nRedeemable positions: " << redeemable.size() << "\n";
         for (const auto &pos : redeemable)

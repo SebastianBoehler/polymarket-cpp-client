@@ -1,120 +1,76 @@
+// ClobClient's position reads on top of the Data API v2 client internals.
+
 #include "clob_positions_internal.hpp"
+#include "data_client_internal.hpp"
+#include "data_parsing.hpp"
+#include "data_query.hpp"
+#include "rest_paging.hpp"
 
-#include "query_encoding.hpp"
-#include <nlohmann/json.hpp>
-
-#include <cmath>
-#include <cstdint>
-#include <limits>
+#include <optional>
 #include <stdexcept>
+#include <utility>
 
 namespace polymarket::detail
 {
     namespace
     {
-        using json = nlohmann::json;
-        constexpr size_t PAGE_LIMIT = 500;
-        constexpr size_t MAX_OFFSET = 10'000;
+        constexpr const char *POSITIONS_ENDPOINT = "/v2/positions";
+        // The Data API reports an unlabeled outcome as null; Position keeps 999.
+        constexpr int UNLABELED_OUTCOME_INDEX = 999;
 
-        std::string required_string(const json &item, const char *field)
+        Position to_position(DataPosition &&item)
         {
-            const auto &value = item.at(field);
-            if (!value.is_string())
-                throw std::invalid_argument(std::string(field) + " must be a string");
-            return value.get<std::string>();
-        }
-
-        double required_number(const json &item, const char *field)
-        {
-            const auto &value = item.at(field);
-            if (!value.is_number())
-                throw std::invalid_argument(std::string(field) + " must be a number");
-            const double number = value.get<double>();
-            if (!std::isfinite(number))
-                throw std::invalid_argument(std::string(field) + " must be finite");
-            return number;
-        }
-
-        bool required_bool(const json &item, const char *field)
-        {
-            const auto &value = item.at(field);
-            if (!value.is_boolean())
-                throw std::invalid_argument(std::string(field) + " must be a boolean");
-            return value.get<bool>();
-        }
-
-        int required_int(const json &item, const char *field)
-        {
-            const auto &value = item.at(field);
-            if (value.is_number_unsigned())
-            {
-                const auto number = value.get<uint64_t>();
-                if (number > static_cast<uint64_t>(std::numeric_limits<int>::max()))
-                    throw std::out_of_range(std::string(field) + " is out of range");
-                return static_cast<int>(number);
-            }
-            if (!value.is_number_integer())
-                throw std::invalid_argument(std::string(field) + " must be an integer");
-            const auto number = value.get<int64_t>();
-            if (number < std::numeric_limits<int>::min() ||
-                number > std::numeric_limits<int>::max())
-                throw std::out_of_range(std::string(field) + " is out of range");
-            return static_cast<int>(number);
-        }
-
-        Position parse_position(const json &item)
-        {
-            if (!item.is_object())
-                throw std::invalid_argument("position must be an object");
             Position position;
-            position.proxy_wallet = required_string(item, "proxyWallet");
-            position.asset = required_string(item, "asset");
-            position.condition_id = required_string(item, "conditionId");
-            position.size = required_number(item, "size");
-            position.avg_price = required_number(item, "avgPrice");
-            position.initial_value = required_number(item, "initialValue");
-            position.current_value = required_number(item, "currentValue");
-            position.cash_pnl = required_number(item, "cashPnl");
-            position.percent_pnl = required_number(item, "percentPnl");
-            position.total_bought = required_number(item, "totalBought");
-            position.realized_pnl = required_number(item, "realizedPnl");
-            position.percent_realized_pnl = required_number(item, "percentRealizedPnl");
-            position.cur_price = required_number(item, "curPrice");
-            position.redeemable = required_bool(item, "redeemable");
-            position.mergeable = required_bool(item, "mergeable");
-            position.title = required_string(item, "title");
-            position.slug = required_string(item, "slug");
-            position.icon = required_string(item, "icon");
-            position.event_slug = required_string(item, "eventSlug");
-            position.outcome = required_string(item, "outcome");
-            position.outcome_index = required_int(item, "outcomeIndex");
-            position.opposite_outcome = required_string(item, "oppositeOutcome");
-            position.opposite_asset = required_string(item, "oppositeAsset");
-            position.end_date = required_string(item, "endDate");
-            position.negative_risk = required_bool(item, "negativeRisk");
+            position.proxy_wallet = std::move(item.wallet);
+            position.asset = std::move(item.asset_id);
+            position.condition_id = std::move(item.condition_id);
+            position.size = item.current_size;
+            position.avg_price = item.avg_price;
+            position.initial_value = item.entry_cost_usdc;
+            position.current_value = item.current_value;
+            position.cash_pnl = item.unrealized_pnl;
+            position.percent_pnl = item.percent_pnl;
+            position.total_bought = item.total_size;
+            position.realized_pnl = item.realized_pnl;
+            position.percent_realized_pnl = item.percent_realized_pnl;
+            position.cur_price = item.current_price;
+            position.redeemable = item.redeemable;
+            position.mergeable = item.mergeable;
+            position.title = std::move(item.title);
+            position.slug = std::move(item.slug);
+            position.icon = std::move(item.icon);
+            position.event_slug = std::move(item.event_slug);
+            position.outcome = std::move(item.outcome);
+            position.outcome_index = item.outcome_index.value_or(UNLABELED_OUTCOME_INDEX);
+            position.opposite_outcome = std::move(item.opposite_outcome);
+            position.opposite_asset = std::move(item.opposite_asset_id);
+            position.end_date = std::move(item.end_date);
+            position.negative_risk = item.negative_risk;
             return position;
         }
 
-        std::vector<Position> parse_page(const std::string &body)
+        Page<Position> parse_position_page(const std::string &body)
         {
-            const auto items = json::parse(body);
-            if (!items.is_array() || items.size() > PAGE_LIMIT)
-                throw std::invalid_argument("positions response must be an array of at most 500 items");
-            std::vector<Position> positions;
-            positions.reserve(items.size());
-            for (const auto &item : items)
-                positions.push_back(parse_position(item));
-            return positions;
+            auto source = parse_data_position_page(body);
+            if (source.items.size() > data_max_page_size)
+                throw std::invalid_argument("positions page exceeds the requested limit");
+            Page<Position> page;
+            page.items.reserve(source.items.size());
+            for (auto &item : source.items) page.items.push_back(to_position(std::move(item)));
+            page.next_cursor = std::move(source.next_cursor);
+            page.counted = source.counted;
+            page.has_more = source.has_more;
+            return page;
         }
 
-        std::string filter_query(PositionFilter filter)
+        std::string status_for(PositionFilter filter)
         {
             switch (filter)
             {
             case PositionFilter::redeemable:
-                return "&redeemable=true";
+                return "REDEEMABLE";
             case PositionFilter::mergeable:
-                return "&mergeable=true";
+                return "MERGEABLE";
             case PositionFilter::all:
                 return {};
             }
@@ -123,44 +79,24 @@ namespace polymarket::detail
     }
 
     Paginator<Position> position_paginator(const std::string &address, PositionFilter filter,
-                                           PositionFetch fetch, size_t start_offset)
+                                           PositionFetch fetch, const PageRequest &resume)
     {
-        constexpr const char *endpoint = "/positions";
-        if (address.empty())
+        DataPositionFilter request;
+        request.user = address;
+        request.status = status_for(filter);
+        std::string query;
+        std::optional<SdkError> invalid;
+        try
         {
-            SdkError error;
-            error.code = SdkErrorCode::InvalidArgument;
-            error.message = "positions require a user address";
-            error.endpoint = endpoint;
-            return Paginator<Position>::offset(
-                endpoint,
-                [error](const PageRequest &) { return Result<Page<Position>>::failure(error); },
-                PAGE_LIMIT, MAX_OFFSET, start_offset);
+            query = data_position_query(request);
         }
-        if (!fetch) throw std::invalid_argument("position fetch must be set");
-        std::string prefix = std::string(endpoint) +
-                             "?user=" + percent_encode_query_value(address) + filter_query(filter) +
-                             "&limit=500&offset=";
-        return Paginator<Position>::offset(
-            endpoint,
-            [prefix = std::move(prefix),
-             fetch = std::move(fetch)](const PageRequest &request) -> Result<Page<Position>>
-            {
-                const auto response = fetch(prefix + std::to_string(request.offset));
-                if (!response.ok())
-                    return Result<Page<Position>>::failure(make_sdk_error(response, endpoint));
-                try
-                {
-                    return Result<Page<Position>>::success(
-                        Page<Position>{parse_page(response.body), ""});
-                }
-                catch (const std::exception &ex)
-                {
-                    return Result<Page<Position>>::failure(
-                        make_parse_error(ex.what(), endpoint, response.body));
-                }
-            },
-            PAGE_LIMIT, MAX_OFFSET, start_offset);
+        catch (const std::invalid_argument &ex)
+        {
+            invalid = invalid_argument_error(ex.what(), POSITIONS_ENDPOINT);
+        }
+        return keyset_pager<Position>(POSITIONS_ENDPOINT, query, data_max_page_size, resume,
+                                      std::move(invalid), "cursor", std::move(fetch),
+                                      parse_position_page);
     }
 
     std::vector<Position> fetch_position_pages(const std::string &address,

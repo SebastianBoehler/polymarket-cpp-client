@@ -119,13 +119,17 @@ namespace polymarket
                                                           OrderSide side, double amount,
                                                           OrderType order_type = OrderType::FOK);
 
-        // Prices history
+        // Prices history from Data API GET /v2/prices-history, all cursor pages
+        // combined oldest first. A nonzero start_ts/end_ts pair (Unix seconds,
+        // end exclusive, at most 15 days apart) overrides `interval` (max,
+        // all, 1m, 1w, 1d, 6h, 1h). `fidelity` is the bucket width in whole
+        // minutes (at least 10 for max/all/1m, 5 for 1w, 1 otherwise, at
+        // most 1440); empty lets the API choose. Throws std::invalid_argument
+        // for rejected inputs and returns an empty vector on request failure.
         using PriceHistoryPoint = ::polymarket::PriceHistoryPoint;
-        std::vector<PriceHistoryPoint> get_prices_history(const std::string &token_id,
-                                                          uint64_t start_ts = 0,
-                                                          uint64_t end_ts = 0,
-                                                          const std::string &interval = "1h",
-                                                          const std::string &fidelity = "1");
+        std::vector<PriceHistoryPoint>
+        get_prices_history(const std::string &token_id, uint64_t start_ts = 0, uint64_t end_ts = 0,
+                           const std::string &interval = "1h", const std::string &fidelity = "");
 
         using LiveActivityMarket = ::polymarket::LiveActivityMarket;
         std::optional<LiveActivityMarket> get_market_live_activity(const std::string &condition_id);
@@ -389,25 +393,29 @@ namespace polymarket
         // POSITION MANAGEMENT (Data API)
         // ============================================================
 
-        // Position info from Data API
+        // Position info from Data API GET /v2/positions. Each call follows
+        // every cursor page and returns an empty vector if any page fails.
         using Position = ::polymarket::Position;
 
-        // Get user positions from Data API
+        // Get still-held user positions (Data API default status OPEN, which
+        // also lists resolved positions that have not been redeemed yet)
         std::vector<Position> get_positions(const std::string &user_address = "");
 
-        // Get positions that can be redeemed (market resolved, user holds winning outcome)
+        // Get resolved positions awaiting redemption (status=REDEEMABLE,
+        // including outcomes that resolved to a zero payout)
         std::vector<Position> get_redeemable_positions(const std::string &user_address = "");
 
-        // Get positions that can be merged (user holds both Yes and No outcomes)
+        // Get positions that can be merged (status=MERGEABLE: user holds both outcomes)
         std::vector<Position> get_mergeable_positions(const std::string &user_address = "");
-        // Offset pagers over the same queries; truncated() is set at the Data
-        // API offset cap. Fail with InvalidArgument when no address resolves.
+        // Cursor pagers over the same GET /v2/positions queries; pass a saved
+        // PageRequest to resume. Fail with InvalidArgument when no address
+        // resolves.
         Paginator<Position> positions_pager(const std::string &user_address = "",
-                                            size_t start_offset = 0);
+                                            const PageRequest &resume = {});
         Paginator<Position> redeemable_positions_pager(const std::string &user_address = "",
-                                                       size_t start_offset = 0);
+                                                       const PageRequest &resume = {});
         Paginator<Position> mergeable_positions_pager(const std::string &user_address = "",
-                                                      size_t start_offset = 0);
+                                                      const PageRequest &resume = {});
 
       private:
         HttpClient http_;

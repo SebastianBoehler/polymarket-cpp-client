@@ -370,6 +370,11 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_clob_positions PRIVATE polymarket::client)
     add_test(NAME test_clob_positions COMMAND test_clob_positions)
 
+    add_executable(test_clob_price_history tests/test_clob_price_history.cpp)
+    target_include_directories(test_clob_price_history PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_clob_price_history PRIVATE polymarket::client)
+    add_test(NAME test_clob_price_history COMMAND test_clob_price_history)
+
     add_test(
         NAME test_package_consumer
         COMMAND ${CMAKE_COMMAND}

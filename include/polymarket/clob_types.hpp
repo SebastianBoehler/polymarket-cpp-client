@@ -309,21 +309,23 @@ namespace polymarket
         std::string base_fee;
     };
 
+    // A wallet position from Data API GET /v2/positions. Field names predate
+    // the v2 schema; the v2 source field is noted where the name differs.
     struct Position
     {
         std::string proxy_wallet;
-        std::string asset; // Token ID
+        std::string asset; // token_id
         std::string condition_id;
-        double size{0.0}; // Number of shares
+        double size{0.0}; // current_size: shares currently held
         double avg_price{0.0};
-        double initial_value{0.0};
+        double initial_value{0.0}; // entry_cost_usdc: fee-exclusive cost of the holding
         double current_value{0.0};
-        double cash_pnl{0.0};
+        double cash_pnl{0.0}; // unrealized_pnl: current_value - entry_cost_usdc
         double percent_pnl{0.0};
-        double total_bought{0.0};
+        double total_bought{0.0}; // total_size: lifetime shares bought
         double realized_pnl{0.0};
         double percent_realized_pnl{0.0};
-        double cur_price{0.0};
+        double cur_price{0.0}; // current_price
         bool redeemable{false};
         bool mergeable{false};
         std::string title;
@@ -331,10 +333,10 @@ namespace polymarket
         std::string icon;
         std::string event_slug;
         std::string outcome;
-        int outcome_index{0};       // 0 or 1
+        int outcome_index{0}; // 0 or 1; 999 when the Data API cannot label it
         std::string opposite_outcome;
-        std::string opposite_asset; // Token ID of opposite outcome
-        std::string end_date;
+        std::string opposite_asset; // opposite_token_id
+        std::string end_date;       // YYYY-MM-DD
         bool negative_risk{false};
     };
 }
