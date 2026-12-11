@@ -184,6 +184,7 @@ namespace polymarket::detail
     void WebSocketClientState::handle_open()
     {
         last_activity_ns_.store(now_ns());
+        connected_at_ns_.store(now_ns());
         mark_stream_gap();
         {
             std::lock_guard<std::mutex> lock(lifecycle_mutex_);

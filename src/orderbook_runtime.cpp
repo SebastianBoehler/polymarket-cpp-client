@@ -71,6 +71,7 @@ namespace polymarket::detail
         options.ping_interval_ms = config_.ws_ping_interval_ms;
         options.reconnect_enabled = true;
         options.inline_dispatch = config_.ws_inline_dispatch;
+        options.max_connection_age_ms = config_.ws_max_connection_age_ms;
         websocket_.configure(options);
     }
 

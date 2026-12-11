@@ -288,6 +288,9 @@ namespace polymarket
         // new_market arrives for every new market; turn this off to keep
         // those frames off a latency-sensitive book connection.
         bool ws_custom_features = true;
+        // Reconnects each market and user WebSocket after this long (see
+        // WebSocketOptions::max_connection_age_ms); 0 disables.
+        uint32_t ws_max_connection_age_ms = 0;
         uint64_t max_book_age_ms = 2000;
         int http_timeout_ms = 5000;
         int max_markets = 50;

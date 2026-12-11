@@ -103,6 +103,8 @@ namespace polymarket::detail
         void mark_stream_gap();
         bool restore_subscriptions();
         void check_idle(std::chrono::milliseconds idle_timeout);
+        void check_connection_age(uint64_t max_age_ns, uint64_t now);
+        void restart_connection(uint16_t close_code, const std::string &reason);
         void report_callback_failure(const char *name, const char *reason) noexcept;
         bool invoke_error_callback(const std::string &message) noexcept;
 
@@ -187,6 +189,8 @@ namespace polymarket::detail
         std::atomic<uint64_t> last_message_time_ns_{0};
         std::atomic<uint64_t> last_activity_ns_{0};
         std::atomic<uint64_t> idle_timeouts_{0};
+        std::atomic<uint64_t> connected_at_ns_{0}; // 0 once rotation started
+        std::atomic<uint64_t> connection_age_reconnects_{0};
         std::atomic<uint64_t> stream_generation_{0};
     };
 }

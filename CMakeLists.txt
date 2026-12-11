@@ -151,6 +151,7 @@ set(POLYMARKET_CLIENT_SOURCES
     src/websocket_client.cpp
     src/websocket_client_resilience.cpp
     src/websocket_client_teardown.cpp
+    src/websocket_client_worker.cpp
     src/websocket_client_transport.cpp
     src/websocket_resilience.cpp
     src/websocket_market_data.cpp

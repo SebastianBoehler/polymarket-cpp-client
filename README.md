@@ -218,6 +218,25 @@ tokens; `new_market` arrives for every new market. `best_bid_ask`, `new_market`,
 and `market_resolved` need `Config::ws_custom_features`, which is on by default.
 Malformed events are dropped and counted in `OrderbookManager::parse_errors()`.
 
+### Connection lifetime
+
+Polymarket closes CLOB WebSocket v2 connections (`/beta/ws/market` and
+`/beta/ws/user`) when they reach 24 hours. After any server close, the client
+reconnects on its own, restores subscriptions, and `OrderbookManager` rebuilds
+its books from the fresh snapshot. To pick when that brief gap happens, set
+`WebSocketOptions::max_connection_age_ms` (or `Config::ws_max_connection_age_ms`
+for `OrderbookManager` and `UserStream`). The client then reconnects once a
+connection reaches that age:
+
+```cpp
+polymarket::Config config;
+config.ws_max_connection_age_ms = 23 * 60 * 60 * 1000; // rotate after 23 hours
+```
+
+For continuous coverage, Polymarket suggests a second connection: run another
+manager on the same tokens with a different age so the two reconnect at
+different times. `WebSocketStats::connection_age_reconnects` counts rotations.
+
 ### Keep connections warm
 
 ```cpp

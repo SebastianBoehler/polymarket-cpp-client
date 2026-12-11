@@ -278,6 +278,11 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_websocket_heartbeat PRIVATE polymarket::client)
     add_test(NAME test_websocket_heartbeat COMMAND test_websocket_heartbeat)
 
+    add_executable(test_websocket_connection_age tests/test_websocket_connection_age.cpp)
+    target_include_directories(test_websocket_connection_age PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_websocket_connection_age PRIVATE polymarket::client)
+    add_test(NAME test_websocket_connection_age COMMAND test_websocket_connection_age)
+
     add_executable(test_sports_parsing tests/test_sports_parsing.cpp)
     target_include_directories(test_sports_parsing PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_sports_parsing PRIVATE polymarket::client)
