@@ -3,6 +3,7 @@
 #include "polymarket/pagination.hpp"
 
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <stdexcept>
 
 using json = nlohmann::json;
@@ -19,6 +20,18 @@ namespace polymarket
                 return value.dump();
             throw std::invalid_argument(
                 "balance and allowance values must be strings or numbers");
+        }
+
+        constexpr const char *open_orders_endpoint = "/data/orders";
+
+        // GET /data/orders answers an asset-only filter with HTTP 400 from
+        // Dec 14, 2026 ("asset_id requires market").
+        std::optional<SdkError> open_order_filter_error(const OpenOrderFilter &filter)
+        {
+            if (filter.asset_id.empty() || !filter.market.empty()) return std::nullopt;
+            return SdkError{SdkErrorCode::InvalidArgument,
+                            "asset_id requires market when filtering open orders",
+                            open_orders_endpoint, 0, "", "", false};
         }
     }
 
@@ -138,18 +151,42 @@ namespace polymarket
         return open_orders_pager(market).collect();
     }
 
+    std::vector<OpenOrder> ClobClient::get_open_orders(const OpenOrderFilter &filter)
+    {
+        if (const auto error = open_order_filter_error(filter))
+            throw std::invalid_argument(error->message);
+        auto result = get_open_orders_result(filter);
+        return result ? result.value() : std::vector<OpenOrder>{};
+    }
+
+    Result<std::vector<OpenOrder>> ClobClient::get_open_orders_result(const OpenOrderFilter &filter)
+    {
+        return open_orders_pager(filter).collect();
+    }
+
     Paginator<OpenOrder> ClobClient::open_orders_pager(const std::string &market,
                                                        const std::string &start_cursor)
     {
-        constexpr const char *endpoint = "/data/orders";
+        return open_orders_pager(OpenOrderFilter{market, ""}, start_cursor);
+    }
+
+    Paginator<OpenOrder> ClobClient::open_orders_pager(const OpenOrderFilter &filter,
+                                                       const std::string &start_cursor)
+    {
+        constexpr const char *endpoint = open_orders_endpoint;
         std::string prefix = endpoint;
-        prefix += market.empty() ? "?" : "?market=" + percent_encode_query_value(market) + "&";
+        prefix += '?';
+        if (!filter.market.empty())
+            prefix += "market=" + percent_encode_query_value(filter.market) + "&";
+        if (!filter.asset_id.empty())
+            prefix += "asset_id=" + percent_encode_query_value(filter.asset_id) + "&";
         prefix += "next_cursor=";
         return Paginator<OpenOrder>::cursor(
             endpoint,
-            [this,
-             prefix = std::move(prefix)](const PageRequest &request) -> Result<Page<OpenOrder>>
+            [this, prefix = std::move(prefix), filter_error = open_order_filter_error(filter)](
+                const PageRequest &request) -> Result<Page<OpenOrder>>
             {
+                if (filter_error) return Result<Page<OpenOrder>>::failure(*filter_error);
                 if (!order_signer_ || !api_creds_)
                 {
                     return Result<Page<OpenOrder>>::failure(

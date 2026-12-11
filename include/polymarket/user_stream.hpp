@@ -34,6 +34,8 @@ namespace polymarket
         std::string order_type;
         std::string maker_address;
         std::string order_owner;
+        // Deprecated by the CLOB (Dec 14, 2026): may be absent or empty even
+        // when the order filled. Use size_matched and trade events instead.
         std::vector<std::string> associate_trades;
         std::string outcome;
         std::string created_at;
@@ -53,7 +55,7 @@ namespace polymarket
         std::string price;
         std::string status;
         std::string owner;
-        std::string fee_rate_bps;
+        std::string fee_rate_bps; // Deprecated: always "0" or empty
         std::string match_time;
         std::string last_update;
         std::string timestamp;

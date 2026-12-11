@@ -48,11 +48,22 @@ namespace polymarket
         std::string size_matched;
         std::string price;
         std::string status;
+        // Deprecated by the CLOB (Dec 14, 2026): may be absent or empty even
+        // for filled orders. Use size_matched and trades instead.
         std::vector<std::string> associate_trades;
         std::string outcome;
         std::string created_at;
         std::string expiration;
         std::string order_type;
+    };
+
+    // Filters for GET /data/orders. The CLOB rejects asset_id without market
+    // from Dec 14, 2026, so the client fails such a filter with
+    // InvalidArgument before sending a request.
+    struct OpenOrderFilter
+    {
+        std::string market;   // condition ID
+        std::string asset_id; // token or position ID; requires market
     };
 
     struct MakerOrder
@@ -62,6 +73,8 @@ namespace polymarket
         std::string maker_address;
         std::string matched_amount;
         std::string price;
+        // Deprecated: always "0" or empty. Fees are set at match time from the
+        // market fee schedule.
         std::string fee_rate_bps;
         std::string asset_id;
         std::string outcome;
@@ -77,7 +90,7 @@ namespace polymarket
         std::string asset_id;
         std::string side;
         std::string size;
-        std::string fee_rate_bps;
+        std::string fee_rate_bps; // Deprecated: always "0" or empty
         std::string price;
         std::string status;
         std::string match_time;

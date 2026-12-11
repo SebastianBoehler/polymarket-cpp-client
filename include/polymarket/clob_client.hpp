@@ -220,9 +220,16 @@ namespace polymarket
         Result<std::optional<OpenOrder>> get_order_result(const std::string &order_id);
         std::vector<OpenOrder> get_open_orders(const std::string &market = "");
         Result<std::vector<OpenOrder>> get_open_orders_result(const std::string &market = "");
+        // Filtered GET /data/orders. An asset_id without market fails with
+        // InvalidArgument (the vector overload throws std::invalid_argument)
+        // before any request is sent.
+        std::vector<OpenOrder> get_open_orders(const OpenOrderFilter &filter);
+        Result<std::vector<OpenOrder>> get_open_orders_result(const OpenOrderFilter &filter);
         std::vector<Trade> get_trades(const std::string &next_cursor = "");
         // Lazy pagers; fail with Auth on the first page when not authenticated.
         Paginator<OpenOrder> open_orders_pager(const std::string &market = "",
+                                               const std::string &start_cursor = "");
+        Paginator<OpenOrder> open_orders_pager(const OpenOrderFilter &filter,
                                                const std::string &start_cursor = "");
         Paginator<Trade> trades_pager(const std::string &start_cursor = "");
         // Empty when the account has no trade with this ID (yet).

@@ -39,7 +39,9 @@ namespace polymarket
         std::string maker_amount; // Amount in wei (6 decimals for USDC)
         std::string taker_amount; // Amount in wei
         OrderSide side{OrderSide::BUY};
-        std::string fee_rate_bps; // Fee in basis points (usually "0")
+        // Deprecated: CLOB V2 orders carry no fee rate; fees are set at match
+        // time. Not signed or posted.
+        std::string fee_rate_bps;
         std::string nonce;        // Order nonce
         std::string signer;       // Address of the signer
         std::string expiration;   // Unix timestamp or "0" for no expiration
@@ -61,7 +63,7 @@ namespace polymarket
         std::string taker_amount;
         std::string expiration;
         std::string nonce;
-        std::string fee_rate_bps;
+        std::string fee_rate_bps; // Deprecated: not signed or posted (CLOB V2)
         int side{0};
         int signature_type{0};
         std::string timestamp;
