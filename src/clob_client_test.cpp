@@ -256,7 +256,9 @@ int main()
                     test_clob_constructors_require_non_eoa_funder() &&
                     test_clob_warm_connection_uses_time_only() && test_order_result_schema_failures() &&
                     test_order_post_response_contracts() && test_cancellation_response_contracts() &&
-                    test_clob_type_scalar_defaults() && test_pagination_cycle_and_page_limit_guards();
+                    test_clob_type_scalar_defaults() && test_pagination_cycle_and_page_limit_guards() &&
+                    test_protocol_v2_order_routing() && test_protocol_mismatch_fails_before_network() &&
+                    test_protocol_v2_balance_asset_type();
     http_global_cleanup();
     return ok ? 0 : 1;
 }

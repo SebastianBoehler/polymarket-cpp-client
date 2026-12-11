@@ -1,4 +1,5 @@
 #include "polymarket/clob_client.hpp"
+#include "polymarket/market_protocol.hpp"
 #include "order_execution.hpp"
 #include "polymarket/order_signer.hpp"
 #include <optional>
@@ -81,6 +82,20 @@ namespace polymarket
             return requested_tick_size;
         }
 
+        MarketProtocol resolve_protocol(const std::string &token_id,
+                                        const std::optional<MarketProtocol> &requested)
+        {
+            const auto protocol = is_v2_position_id(token_id) ? MarketProtocol::V2 : MarketProtocol::Ctf;
+            if (requested && *requested != protocol)
+            {
+                throw std::invalid_argument(
+                    *requested == MarketProtocol::V2
+                        ? "order requested Protocol V2 but token_id is not a V2 position ID"
+                        : "order requested a CTF market but token_id is a V2 position ID");
+            }
+            return protocol;
+        }
+
         bool resolve_neg_risk(const Result<NegRiskInfo> &neg_risk_info)
         {
             if (!neg_risk_info)
@@ -99,14 +114,23 @@ namespace polymarket
             throw std::runtime_error("Client not authenticated");
         }
 
+        const auto protocol = resolve_protocol(params.token_id, params.protocol);
         const std::string tick_size =
             params.tick_size.empty()
                 ? resolve_market_tick_size(tick_size_result(params.token_id))
                 : resolve_requested_tick_size(params.tick_size, cached_tick_size(params.token_id));
         const auto validated_price = detail::validate_order_price(
             params.price, tick_size);
+        // V2 orders always settle on ExchangeV3, so they need no neg-risk lookup.
         const bool is_neg_risk =
-            params.neg_risk ? *params.neg_risk : resolve_neg_risk(neg_risk_result(params.token_id));
+            protocol == MarketProtocol::V2
+                ? false
+                : params.neg_risk ? *params.neg_risk : resolve_neg_risk(neg_risk_result(params.token_id));
+        const auto exchange_for = [&](const detail::OrderExecutionContext &context)
+        {
+            return protocol == MarketProtocol::V2 ? get_exchange_v3_address()
+                                                  : context.exchange_for(is_neg_risk);
+        };
 
         const auto context = build_execution_context(*this, *order_signer_, funder_address_, sig_type_);
         const auto amounts = detail::calculate_limit_order_amounts(
@@ -127,7 +151,7 @@ namespace polymarket
         order_data.builder = params.builder_code;
         order_data.signature_type = sig_type_;
 
-        return order_signer_->sign_order(order_data, context.exchange_for(is_neg_risk));
+        return order_signer_->sign_order(order_data, exchange_for(context), protocol);
     }
 
     Result<SignedOrder> ClobClient::create_order_result(const CreateOrderParams &params)
@@ -184,6 +208,7 @@ namespace polymarket
             throw std::runtime_error("Client not authenticated");
         }
 
+        const auto protocol = resolve_protocol(params.token_id, params.protocol);
         std::optional<Orderbook> book;
         if (!params.price)
         {
@@ -205,8 +230,16 @@ namespace polymarket
                                                                   order_type, tick_size);
         const auto validated_price = detail::validate_order_price(price, tick_size);
 
+        // V2 orders always settle on ExchangeV3, so they need no neg-risk lookup.
         const bool is_neg_risk =
-            params.neg_risk ? *params.neg_risk : resolve_neg_risk(neg_risk_result(params.token_id));
+            protocol == MarketProtocol::V2
+                ? false
+                : params.neg_risk ? *params.neg_risk : resolve_neg_risk(neg_risk_result(params.token_id));
+        const auto exchange_for = [&](const detail::OrderExecutionContext &context)
+        {
+            return protocol == MarketProtocol::V2 ? get_exchange_v3_address()
+                                                  : context.exchange_for(is_neg_risk);
+        };
 
         const auto context = build_execution_context(*this, *order_signer_, funder_address_, sig_type_);
         const auto amounts = detail::calculate_market_order_amounts(
@@ -226,7 +259,7 @@ namespace polymarket
         order_data.builder = params.builder_code;
         order_data.signature_type = sig_type_;
 
-        return {order_signer_->sign_order(order_data, context.exchange_for(is_neg_risk)),
+        return {order_signer_->sign_order(order_data, exchange_for(context), protocol),
                 order_type};
     }
 

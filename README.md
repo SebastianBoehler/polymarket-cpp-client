@@ -347,6 +347,14 @@ exchange; `PositionClient` picks the neg-risk collateral adapter the same way.
 - Standard exchange: `0xE111180000d2663C0091e4f400237545B87B996B`
 - Neg-risk exchange: `0xe2222d279d744050d28e00520010520000310F59`
 
+### Protocol V2 markets
+
+Markets created from December 1, 2026 use Polymarket Protocol V2. Trade them
+with their V2 position ID: `create_order()` signs those for ExchangeV3
+(`0xe3333700cA9d93003F00f0F71f8515005F6c00Aa`) with EIP-712 domain version
+`"3"`. Set `CreateOrderParams::protocol` to assert the market kind. See
+[docs/protocol-v2-markets.md](docs/protocol-v2-markets.md).
+
 ## Examples
 
 Build with `-DPOLYMARKET_CLIENT_BUILD_EXAMPLES=ON` and run from `build/`.

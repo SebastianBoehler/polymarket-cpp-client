@@ -158,6 +158,7 @@ set(POLYMARKET_CLIENT_SOURCES
     src/websocket_user_data.cpp
     src/market_fetcher.cpp
     src/market_discovery.cpp
+    src/market_protocol.cpp
     src/market_time.cpp
     src/orderbook.cpp
     src/orderbook_runtime.cpp

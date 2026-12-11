@@ -145,12 +145,26 @@ namespace polymarket
 
     SignedOrder OrderSigner::sign_order(const OrderData &order, const std::string &exchange_address)
     {
-        return sign_order_with_salt(order, exchange_address, generate_salt());
+        return sign_order_with_salt(order, exchange_address, generate_salt(), MarketProtocol::Ctf);
+    }
+
+    SignedOrder OrderSigner::sign_order(const OrderData &order, const std::string &exchange_address,
+                                        MarketProtocol protocol)
+    {
+        return sign_order_with_salt(order, exchange_address, generate_salt(), protocol);
     }
 
     SignedOrder OrderSigner::sign_order_with_salt(const OrderData &order, const std::string &exchange_address, const std::string &salt)
     {
+        return sign_order_with_salt(order, exchange_address, salt, MarketProtocol::Ctf);
+    }
+
+    SignedOrder OrderSigner::sign_order_with_salt(const OrderData &order, const std::string &exchange_address,
+                                                  const std::string &salt, MarketProtocol protocol)
+    {
         validate_order_enums(order);
+        if (protocol == MarketProtocol::V2 && !is_v2_position_id(order.token_id))
+            throw std::invalid_argument("Protocol V2 orders require a V2 position ID");
         OrderData resolved = order;
         if (resolved.taker.empty())
             resolved.taker = ZERO_ADDRESS;
@@ -165,7 +179,7 @@ namespace polymarket
         if (resolved.signer.empty())
             resolved.signer = resolved.maker;
 
-        auto domain_hash = v2_domain_hash(exchange_address);
+        auto domain_hash = exchange_domain_hash(exchange_address, protocol);
         auto order_hash = hash_order_v2(resolved, salt);
         std::string signature;
 

@@ -128,12 +128,13 @@ int main()
       "slug":"btc-updown-15m-1785561300","active":true,"closed":false,
       "markets":[{"question":"Bitcoin Up or Down","conditionId":"gamma-condition",
         "slug":"btc-updown-15m-1785561300","endDate":"2026-08-01T05:30:00Z",
-        "outcomes":"[\"Up\",\"Down\"]","clobTokenIds":"[\"up-token\",\"down-token\"]",
+        "version":"v1","outcomes":"[\"Up\",\"Down\"]","clobTokenIds":"[\"101\",\"102\"]",
         "active":true,"closed":false,"acceptingOrders":true,"orderPriceMinTickSize":0.01,
         "orderMinSize":5,"negRisk":false,"feesEnabled":true,
         "feeSchedule":{"exponent":1,"rate":0.07,"takerOnly":true}}]}])", "btc");
     if (!check(gamma.has_value(), "Gamma fixture parsed") ||
-        !check(gamma->token_yes == "up-token" && gamma->token_no == "down-token",
+        !check(gamma->token_yes == "101" && gamma->token_no == "102" &&
+                   gamma->protocol == MarketProtocol::Ctf,
                "outcome labels determine complementary tokens") ||
         !check(gamma->minimum_tick_size == "0.01", "Gamma tick is carried") ||
         !check(gamma->minimum_order_size == 5.0, "Gamma minimum size is carried") ||

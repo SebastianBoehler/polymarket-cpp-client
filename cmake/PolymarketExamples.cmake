@@ -21,6 +21,7 @@ if(POLYMARKET_CLIENT_BUILD_EXAMPLES)
         src/clob_order_contract_tests.cpp
         src/clob_order_numeric_contract_tests.cpp
         src/clob_pagination_contract_tests.cpp
+        src/clob_protocol_v2_contract_tests.cpp
     )
     target_link_libraries(clob_client_test PRIVATE polymarket::client)
 

@@ -38,13 +38,24 @@ namespace polymarket
         return keccak256(encoded);
     }
 
-    std::array<uint8_t, 32> OrderSigner::v2_domain_hash(const std::string &exchange_address)
+    std::array<uint8_t, 32> OrderSigner::exchange_domain_hash(const std::string &exchange_address,
+                                                              MarketProtocol protocol)
     {
+        auto &cache = protocol == MarketProtocol::V2 ? v3_domain_cache_ : domain_cache_;
         std::lock_guard<std::mutex> lock(domain_cache_mutex_);
-        auto [entry, inserted] = domain_cache_.try_emplace(exchange_address);
+        auto [entry, inserted] = cache.try_emplace(exchange_address);
         if (inserted)
         {
-            entry->second = hash_domain("Polymarket CTF Exchange", "2", chain_id_, exchange_address);
+            try
+            {
+                entry->second = hash_domain("Polymarket CTF Exchange", order_domain_version(protocol),
+                                            chain_id_, exchange_address);
+            }
+            catch (...)
+            {
+                cache.erase(entry);
+                throw;
+            }
         }
         return entry->second;
     }

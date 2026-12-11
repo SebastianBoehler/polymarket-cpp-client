@@ -382,6 +382,8 @@ namespace polymarket
 
         std::string get_exchange_address() const;
         std::string get_neg_risk_exchange_address() const;
+        // ExchangeV3, the verifying contract for Protocol V2 market orders.
+        std::string get_exchange_v3_address() const;
 
         // ============================================================
         // POSITION MANAGEMENT (Data API)

@@ -222,6 +222,11 @@ namespace polymarket
         return environment_.contracts.neg_risk_exchange;
     }
 
+    std::string ClobClient::get_exchange_v3_address() const
+    {
+        return environment_.contracts.exchange_v3;
+    }
+
     bool ClobClient::warm_connection()
     {
         const bool reads_warm = get_server_time().has_value();

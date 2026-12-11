@@ -1,5 +1,6 @@
 #pragma once
 
+#include "polymarket/market_protocol.hpp"
 #include <cstdint>
 #include <string>
 
@@ -63,6 +64,13 @@ namespace polymarket
         const std::string &exchange(bool neg_risk) const
         {
             return neg_risk ? neg_risk_exchange : standard_exchange;
+        }
+        // Verifying contract for orders: ExchangeV3 for every V2 market
+        // (neg-risk included); the CTF Exchange or Neg Risk CTF Exchange for
+        // CTF markets.
+        const std::string &order_exchange(MarketProtocol protocol, bool neg_risk) const
+        {
+            return protocol == MarketProtocol::V2 ? exchange_v3 : exchange(neg_risk);
         }
     };
 

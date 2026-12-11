@@ -35,6 +35,9 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     add_executable(test_environment tests/test_environment.cpp)
     target_link_libraries(test_environment PRIVATE polymarket::client)
     add_test(NAME test_environment COMMAND test_environment)
+    add_executable(test_market_protocol tests/test_market_protocol.cpp)
+    target_link_libraries(test_market_protocol PRIVATE polymarket::client)
+    add_test(NAME test_market_protocol COMMAND test_market_protocol)
 
     add_executable(test_position_client tests/test_position_client.cpp)
     target_include_directories(test_position_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -115,6 +118,10 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_order_signer_v2 PRIVATE polymarket::client)
     add_test(NAME test_order_signer_v2 COMMAND test_order_signer_v2)
 
+    add_executable(test_order_signer_protocol_v2 tests/test_order_signer_protocol_v2.cpp)
+    target_link_libraries(test_order_signer_protocol_v2 PRIVATE polymarket::client)
+    add_test(NAME test_order_signer_protocol_v2 COMMAND test_order_signer_protocol_v2)
+
     add_executable(test_http_client_transport tests/test_http_client_transport.cpp)
     target_link_libraries(test_http_client_transport PRIVATE polymarket::client)
     add_test(NAME test_http_client_transport COMMAND test_http_client_transport)
@@ -133,6 +140,7 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
         src/clob_order_contract_tests.cpp
         src/clob_order_numeric_contract_tests.cpp
         src/clob_pagination_contract_tests.cpp
+        src/clob_protocol_v2_contract_tests.cpp
     )
     target_link_libraries(test_clob_client_contracts PRIVATE polymarket::client)
     add_test(NAME test_clob_client_contracts COMMAND test_clob_client_contracts)

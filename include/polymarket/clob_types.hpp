@@ -158,7 +158,12 @@ namespace polymarket
         std::string expiration = "0";
         std::string metadata = "0x0000000000000000000000000000000000000000000000000000000000000000";
         std::string builder_code = "0x0000000000000000000000000000000000000000000000000000000000000000";
-        std::optional<bool> neg_risk; // If set, skips API call to fetch neg_risk
+        std::optional<bool> neg_risk; // If set, skips API call to fetch neg_risk; unused for V2
+        // Market protocol of token_id (Gamma `version`). If unset, it follows
+        // is_v2_position_id(token_id), as the official SDKs do; if set, it must
+        // agree with that rule or order creation fails with InvalidArgument.
+        // V2 orders are signed for ExchangeV3 with EIP-712 domain version "3".
+        std::optional<MarketProtocol> protocol;
     };
 
     // Create market order parameters
@@ -171,7 +176,12 @@ namespace polymarket
         std::string tick_size;
         std::string metadata = "0x0000000000000000000000000000000000000000000000000000000000000000";
         std::string builder_code = "0x0000000000000000000000000000000000000000000000000000000000000000";
-        std::optional<bool> neg_risk; // If set, skips API call to fetch neg_risk
+        std::optional<bool> neg_risk; // If set, skips API call to fetch neg_risk; unused for V2
+        // Market protocol of token_id (Gamma `version`). If unset, it follows
+        // is_v2_position_id(token_id), as the official SDKs do; if set, it must
+        // agree with that rule or order creation fails with InvalidArgument.
+        // V2 orders are signed for ExchangeV3 with EIP-712 domain version "3".
+        std::optional<MarketProtocol> protocol;
     };
 
     // Limit order for ClobClient::place_limit_order.

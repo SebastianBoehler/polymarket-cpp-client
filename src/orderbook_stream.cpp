@@ -21,6 +21,7 @@ namespace polymarket::detail
         state.token_yes = live.token_yes;
         state.token_no = live.token_no;
         state.minimum_tick_size = live.minimum_tick_size;
+        state.protocol = live.protocol;
     }
 
     void snapshot_market_prices(const LiveMarketState &live, MarketState &state)

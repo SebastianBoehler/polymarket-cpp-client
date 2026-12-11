@@ -168,6 +168,7 @@ namespace polymarket
     {
         std::lock_guard<std::mutex> lock(other.domain_cache_mutex_);
         domain_cache_ = std::move(other.domain_cache_);
+        v3_domain_cache_ = std::move(other.v3_domain_cache_);
     }
 
     OrderSigner &OrderSigner::operator=(OrderSigner &&other)
@@ -180,6 +181,7 @@ namespace polymarket
             chain_id_ = std::exchange(other.chain_id_, 0);
             secp256k1_ctx_ = std::move(other.secp256k1_ctx_);
             domain_cache_ = std::move(other.domain_cache_);
+            v3_domain_cache_ = std::move(other.v3_domain_cache_);
         }
         return *this;
     }

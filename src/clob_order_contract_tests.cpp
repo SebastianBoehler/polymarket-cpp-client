@@ -29,9 +29,11 @@ namespace clob_test
     {
         LocalServer server;
         auto client = authenticated_client(server.url());
-        CreateMarketOrderParams params{"123", 2.0, OrderSide::BUY, std::nullopt, "0.01"};
+        // A CTF token ID; small IDs such as "123" fall in the Protocol V2 namespace.
+        const std::string token = kCtfTokenId;
+        CreateMarketOrderParams params{token, 2.0, OrderSide::BUY, std::nullopt, "0.01"};
         params.neg_risk = true;
-        const std::string book = R"({"asset_id":"123","bids":[],"asks":[{"price":"0.70","size":"1"},{"price":"0.60","size":"3"},{"price":"0.50","size":"2"}]})";
+        const std::string book = R"({"asset_id":")" + token + R"(","bids":[],"asks":[{"price":"0.70","size":"1"},{"price":"0.60","size":"3"},{"price":"0.50","size":"2"}]})";
         server.enqueue(book);
         const auto fok = client.create_market_order_result(params, OrderType::FOK);
         params.amount = 9.0;
@@ -72,12 +74,12 @@ namespace clob_test
                          missing_tick.error().http_status == 500 && missing_tick.error().retryable,
                      "a tick size server error must keep its HTTP status") &&
                check(requests.size() == 5, "market-order metadata request count mismatch") &&
-               check(requests[0].target == "/book?token_id=123",
+               check(requests[0].target == "/book?token_id=" + token,
                      "FOK with a caller tick must fetch only the full book") &&
-               check(requests[1].target == "/book?token_id=123",
+               check(requests[1].target == "/book?token_id=" + token,
                      "FAK with a caller tick must fetch only the full book") &&
-               check(requests[2].target == "/book?token_id=123", "missing quote path mismatch") &&
-               check(requests[3].target == "/neg-risk?token_id=123",
+               check(requests[2].target == "/book?token_id=" + token, "missing quote path mismatch") &&
+               check(requests[3].target == "/neg-risk?token_id=" + token,
                      "neg-risk lookup path mismatch") &&
                check(requests[4].target == "/tick-size?token_id=456",
                      "tick failure should stop before signing");
