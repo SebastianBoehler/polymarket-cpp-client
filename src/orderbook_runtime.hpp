@@ -5,6 +5,7 @@
 #include "orderbook_stream.hpp"
 
 #include <atomic>
+#include <exception>
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
@@ -16,6 +17,7 @@
 namespace polymarket::detail
 {
     struct MarketBookEvent;
+    struct MarketEventSpan;
 
     struct OrderbookCallbacks
     {
@@ -23,6 +25,10 @@ namespace polymarket::detail
         ArbOpportunityCallback arb;
         ArbOpportunitySnapshotCallback arb_snapshot;
         ArbOpportunityPermitCallback arb_permit;
+        BestBidAskCallback best_bid_ask;
+        LastTradePriceCallback last_trade_price;
+        NewMarketCallback new_market;
+        MarketResolvedCallback market_resolved;
     };
 
     class OrderbookRuntime final
@@ -44,6 +50,10 @@ namespace polymarket::detail
         void on_arb_opportunity(ArbOpportunityCallback callback);
         void on_arb_opportunity_snapshot(ArbOpportunitySnapshotCallback callback);
         void on_arb_opportunity_with_permit(ArbOpportunityPermitCallback callback);
+        void on_best_bid_ask(BestBidAskCallback callback);
+        void on_last_trade_price(LastTradePriceCallback callback);
+        void on_new_market(NewMarketCallback callback);
+        void on_market_resolved(MarketResolvedCallback callback);
 
         bool is_stream_current(StreamGenerationPermit permit) const;
         bool connect();
@@ -53,8 +63,9 @@ namespace polymarket::detail
         void stop();
         uint64_t total_updates() const;
         uint64_t arb_opportunities() const;
+        uint64_t parse_errors() const;
 
-    private:
+      private:
         explicit OrderbookRuntime(const Config &config);
         void bind_websocket_callbacks();
 
@@ -64,6 +75,13 @@ namespace polymarket::detail
                                      uint64_t received_ns,
                                      uint64_t expected_generation,
                                      uint64_t expected_websocket_generation);
+        void handle_market_event(const MarketEventSpan &span, uint64_t received_ns,
+                                 uint64_t expected_generation,
+                                 uint64_t expected_websocket_generation);
+        void apply_tick_size_change(const MarketEventSpan &span, uint64_t expected_generation,
+                                    uint64_t expected_websocket_generation);
+        bool is_subscribed(const std::string &asset_id) const;
+        void report_parse_error(const char *what, const std::exception &error);
         void check_arb_opportunity(const std::string &condition_id,
                                    uint64_t expected_generation,
                                    uint64_t expected_websocket_generation);
@@ -115,6 +133,7 @@ namespace polymarket::detail
         std::atomic<bool> shutdown_started_{false};
         std::atomic<uint64_t> total_updates_{0};
         std::atomic<uint64_t> arb_opportunities_{0};
+        std::atomic<uint64_t> parse_errors_{0};
         std::atomic<uint64_t> stream_generation_{0};
     };
 }

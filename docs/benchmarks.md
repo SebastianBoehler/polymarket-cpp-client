@@ -38,7 +38,10 @@ Targets:
   persistent book, the per-frame work `OrderbookManager` does. It reports one
   line per workload: a 100-level book snapshot, a 2-change `price_change`, and a
   2-level book. Identifiers have real lengths (66-77 characters), so string
-  copies are not hidden by small-string storage.
+  copies are not hidden by small-string storage. The `frame_` workloads use
+  `parse_market_frame`, which also locates non-book events as `OrderbookManager`
+  does. `best_bid_ask_skipped` measures a `best_bid_ask` frame with no callback
+  registered, and `best_bid_ask_typed` adds parsing it into `BestBidAsk`.
 - `benchmark_ws_dispatch`: sends book frames from a loopback WebSocket server
   at a fixed interval (second argument, microseconds) and reports p50/p90/p99
   delivery latency for a bare IXWebSocket client, `WebSocketClient` with its

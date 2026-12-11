@@ -1,3 +1,4 @@
+#include "market_event_parser.hpp"
 #include "rtds_parsing.hpp"
 #include "sports_parsing.hpp"
 #include "user_stream_protocol.hpp"
@@ -11,8 +12,10 @@
 #include <exception>
 #include <map>
 #include <string>
+#include <vector>
 
-// Feeds one raw WebSocket frame to every market, user, sports and RTDS parser.
+// Feeds one raw WebSocket frame to every market, user, sports and RTDS parser,
+// including the typed parsers for each market event the frame contains.
 // Rejected input must raise std::exception; accepted book updates must leave
 // each book with valid, ordered levels.
 namespace
@@ -70,6 +73,48 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
                 auto &book = books[event.asset_id];
                 parse_or_reject([&] { detail::apply_market_book_event(book, event, 1); });
                 require_valid_book(book);
+            }
+        });
+    parse_or_reject(
+        [&]
+        {
+            std::vector<detail::MarketEventSpan> others;
+            (void)detail::parse_market_frame(message, others);
+            for (const auto &span : others)
+            {
+                parse_or_reject(
+                    [&]
+                    {
+                        switch (span.kind)
+                        {
+                        case detail::MarketEventKind::BestBidAsk:
+                        {
+                            const auto event = detail::parse_best_bid_ask(span.json);
+                            if (event.asset_id.empty() || !(event.best_bid >= 0.0) ||
+                                !(event.best_ask <= 1.0))
+                                std::abort();
+                            break;
+                        }
+                        case detail::MarketEventKind::LastTradePrice:
+                        {
+                            const auto event = detail::parse_last_trade_price(span.json);
+                            if (!(event.price > 0.0 && event.price < 1.0) || !(event.size > 0.0))
+                                std::abort();
+                            break;
+                        }
+                        case detail::MarketEventKind::NewMarket:
+                        {
+                            const auto event = detail::parse_new_market(span.json);
+                            if (event.asset_ids.size() != event.outcomes.size()) std::abort();
+                            break;
+                        }
+                        case detail::MarketEventKind::MarketResolved:
+                            (void)detail::parse_market_resolved(span.json);
+                            break;
+                        default:
+                            break;
+                        }
+                    });
             }
         });
     parse_or_reject(

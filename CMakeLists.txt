@@ -155,6 +155,7 @@ set(POLYMARKET_CLIENT_SOURCES
     src/websocket_resilience.cpp
     src/websocket_market_data.cpp
     src/market_frame_parser.cpp
+    src/market_event_parser.cpp
     src/json_scan.cpp
     src/websocket_tunnel.cpp
     src/websocket_user_data.cpp
@@ -166,6 +167,7 @@ set(POLYMARKET_CLIENT_SOURCES
     src/orderbook_runtime.cpp
     src/orderbook_runtime_lifecycle.cpp
     src/orderbook_runtime_stream.cpp
+    src/orderbook_runtime_events.cpp
     src/orderbook_subscription.cpp
     src/orderbook_stream.cpp
     src/user_stream.cpp

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "polymarket/market_events.hpp"
 #include "polymarket/types.hpp"
 #include <functional>
 #include <cstdint>
@@ -92,6 +93,16 @@ namespace polymarket
         void on_arb_opportunity(ArbOpportunityCallback callback);
         void on_arb_opportunity_snapshot(ArbOpportunitySnapshotCallback callback);
         void on_arb_opportunity_with_permit(ArbOpportunityPermitCallback callback);
+        // Other market-channel events (see <polymarket/market_events.hpp>).
+        // An event type is parsed only while it has a callback. best_bid_ask
+        // and last_trade_price are delivered for subscribed tokens only;
+        // best_bid_ask, new_market and market_resolved need
+        // Config::ws_custom_features. Callbacks run on the dispatch thread
+        // like on_orderbook_update; one that throws triggers a resnapshot.
+        void on_best_bid_ask(BestBidAskCallback callback);
+        void on_last_trade_price(LastTradePriceCallback callback);
+        void on_new_market(NewMarketCallback callback);
+        void on_market_resolved(MarketResolvedCallback callback);
         bool is_stream_current(StreamGenerationPermit permit) const;
 
         // Connection
@@ -108,8 +119,10 @@ namespace polymarket
         // Statistics
         uint64_t total_updates() const;
         uint64_t arb_opportunities() const;
+        // Market messages rejected as malformed and not applied.
+        uint64_t parse_errors() const;
 
-    private:
+      private:
         std::shared_ptr<detail::OrderbookRuntime> runtime_;
     };
 

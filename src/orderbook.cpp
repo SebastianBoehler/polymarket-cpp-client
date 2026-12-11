@@ -77,6 +77,30 @@ namespace polymarket
         if (runtime) runtime->on_arb_opportunity_with_permit(std::move(callback));
     }
 
+    void OrderbookManager::on_best_bid_ask(BestBidAskCallback callback)
+    {
+        auto runtime = runtime_;
+        if (runtime) runtime->on_best_bid_ask(std::move(callback));
+    }
+
+    void OrderbookManager::on_last_trade_price(LastTradePriceCallback callback)
+    {
+        auto runtime = runtime_;
+        if (runtime) runtime->on_last_trade_price(std::move(callback));
+    }
+
+    void OrderbookManager::on_new_market(NewMarketCallback callback)
+    {
+        auto runtime = runtime_;
+        if (runtime) runtime->on_new_market(std::move(callback));
+    }
+
+    void OrderbookManager::on_market_resolved(MarketResolvedCallback callback)
+    {
+        auto runtime = runtime_;
+        if (runtime) runtime->on_market_resolved(std::move(callback));
+    }
+
     bool OrderbookManager::is_stream_current(StreamGenerationPermit permit) const
     {
         auto runtime = runtime_;
@@ -123,5 +147,11 @@ namespace polymarket
     {
         auto runtime = runtime_;
         return runtime ? runtime->arb_opportunities() : 0;
+    }
+
+    uint64_t OrderbookManager::parse_errors() const
+    {
+        auto runtime = runtime_;
+        return runtime ? runtime->parse_errors() : 0;
     }
 }

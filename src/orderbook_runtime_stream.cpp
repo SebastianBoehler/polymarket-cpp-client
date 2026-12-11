@@ -13,39 +13,42 @@ namespace polymarket::detail
         if (!stream_is_current(generation, websocket_generation) ||
             message.empty() || message == "PONG")
             return;
+        std::vector<MarketEventSpan> others;
+        std::vector<MarketBookEvent> events;
         try
         {
-            if (message.find("\"tick_size_change\"") != std::string::npos)
+            events = parse_market_frame(message, others);
+        }
+        catch (const std::exception &error)
+        {
+            report_parse_error("market message", error);
+            if (owner_active_.load(std::memory_order_acquire))
+                websocket_.request_resnapshot("invalid market data; resnapshot required");
+            return;
+        }
+        const auto received_ns = now_ns();
+        try
+        {
+            // Other events keep their place relative to book events.
+            std::size_t next = 0;
+            for (std::size_t index = 0; index <= events.size(); ++index)
             {
-                const auto tick = parse_market_tick_size_change(message);
-                if (!tick) return;
-                std::string condition_id;
+                for (; next < others.size() && others[next].book_events_before == index; ++next)
                 {
-                    std::lock_guard lock(subscriptions_mutex_);
-                    const auto condition = token_to_condition_.find(tick->asset_id);
-                    if (condition == token_to_condition_.end()) return;
-                    condition_id = condition->second;
-                }
-                std::unique_lock lock(markets_mutex_);
-                if (!stream_is_current(generation, websocket_generation)) return;
-                const auto market = markets_.find(condition_id);
-                if (market != markets_.end())
-                    market->second->minimum_tick_size = tick->new_tick_size;
-                return;
-            }
-
-            const auto events = parse_market_book_events(message);
-            const auto received_ns = now_ns();
-            for (const auto &event : events)
-                handle_orderbook_update(event, received_ns, generation,
+                    if (!stream_is_current(generation, websocket_generation)) return;
+                    handle_market_event(others[next], received_ns, generation,
                                         websocket_generation);
+                }
+                if (index < events.size())
+                    handle_orderbook_update(events[index], received_ns, generation,
+                                            websocket_generation);
+            }
         }
         catch (const std::exception &error)
         {
             if (!owner_active_.load(std::memory_order_acquire)) return;
-            std::cerr << "[WS] Parse error: " << error.what() << '\n';
-            websocket_.request_resnapshot(
-                "invalid market data; resnapshot required");
+            std::cerr << "[WS] Market message handling failed: " << error.what() << '\n';
+            websocket_.request_resnapshot("market message handling failed; resnapshot required");
         }
     }
 

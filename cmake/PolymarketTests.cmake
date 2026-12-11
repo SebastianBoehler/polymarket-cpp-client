@@ -334,6 +334,11 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_market_frame_parser PRIVATE polymarket::client nlohmann_json::nlohmann_json)
     add_test(NAME test_market_frame_parser COMMAND test_market_frame_parser)
 
+    add_executable(test_market_events tests/test_market_events.cpp)
+    target_include_directories(test_market_events PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_market_events PRIVATE polymarket::client)
+    add_test(NAME test_market_events COMMAND test_market_events)
+
     add_executable(test_clob_order_concurrency tests/test_clob_order_concurrency.cpp)
     target_link_libraries(test_clob_order_concurrency PRIVATE polymarket::client nlohmann_json::nlohmann_json)
     add_test(NAME test_clob_order_concurrency COMMAND test_clob_order_concurrency)
@@ -363,6 +368,13 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
             COMMAND test_orderbook_owner_reset ${scenario}
         )
     endforeach()
+
+    add_executable(test_orderbook_market_events tests/test_orderbook_market_events.cpp)
+    target_include_directories(test_orderbook_market_events PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_link_libraries(test_orderbook_market_events PRIVATE polymarket::client)
+    add_test(NAME test_orderbook_market_events COMMAND test_orderbook_market_events)
 
     add_executable(test_arb_stream_admission tests/test_arb_stream_admission.cpp)
     target_include_directories(test_arb_stream_admission PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)

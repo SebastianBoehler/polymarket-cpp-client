@@ -14,12 +14,12 @@ namespace polymarket::detail
 {
     namespace
     {
-        std::vector<std::string> tracked_message(
-            const std::vector<std::string> &tokens)
+        std::vector<std::string> tracked_message(const std::vector<std::string> &tokens,
+                                                 bool custom_features)
         {
-            return tokens.empty()
-                       ? std::vector<std::string>{}
-                       : std::vector<std::string>{market_subscription_message(tokens)};
+            return tokens.empty() ? std::vector<std::string>{}
+                                  : std::vector<std::string>{
+                                        market_subscription_message(tokens, custom_features)};
         }
 
         Config validated_config(Config config)
@@ -141,10 +141,12 @@ namespace polymarket::detail
                 token_to_condition_[token] = market.condition_id;
                 added.push_back(token);
             }
-            websocket_.replace_subscriptions(tracked_message(subscribed_tokens_));
+            websocket_.replace_subscriptions(
+                tracked_message(subscribed_tokens_, config_.ws_custom_features));
         }
         if (websocket_.is_connected() && !added.empty() &&
-            !websocket_.send(market_subscription_update_message(added, true)))
+            !websocket_.send(
+                market_subscription_update_message(added, true, config_.ws_custom_features)))
             recover_failed_subscription_send(websocket_);
         std::cout << "[OrderbookManager] Tracking " << market.slug << '\n';
     }
@@ -165,7 +167,8 @@ namespace polymarket::detail
                 token_to_condition_.erase(token_id);
                 removed = true;
             }
-            websocket_.replace_subscriptions(tracked_message(subscribed_tokens_));
+            websocket_.replace_subscriptions(
+                tracked_message(subscribed_tokens_, config_.ws_custom_features));
         }
         if (removed && websocket_.is_connected() &&
             !websocket_.send(market_subscription_update_message({token_id}, false)))
@@ -245,6 +248,30 @@ namespace polymarket::detail
                          { callbacks.arb_permit = std::move(callback); });
     }
 
+    void OrderbookRuntime::on_best_bid_ask(BestBidAskCallback callback)
+    {
+        update_callbacks([callback = std::move(callback)](auto &callbacks) mutable
+                         { callbacks.best_bid_ask = std::move(callback); });
+    }
+
+    void OrderbookRuntime::on_last_trade_price(LastTradePriceCallback callback)
+    {
+        update_callbacks([callback = std::move(callback)](auto &callbacks) mutable
+                         { callbacks.last_trade_price = std::move(callback); });
+    }
+
+    void OrderbookRuntime::on_new_market(NewMarketCallback callback)
+    {
+        update_callbacks([callback = std::move(callback)](auto &callbacks) mutable
+                         { callbacks.new_market = std::move(callback); });
+    }
+
+    void OrderbookRuntime::on_market_resolved(MarketResolvedCallback callback)
+    {
+        update_callbacks([callback = std::move(callback)](auto &callbacks) mutable
+                         { callbacks.market_resolved = std::move(callback); });
+    }
+
     void OrderbookRuntime::clear_callbacks()
     {
         std::lock_guard lock(callback_update_mutex_);
@@ -262,5 +289,10 @@ namespace polymarket::detail
     uint64_t OrderbookRuntime::arb_opportunities() const
     {
         return arb_opportunities_.load();
+    }
+
+    uint64_t OrderbookRuntime::parse_errors() const
+    {
+        return parse_errors_.load();
     }
 }

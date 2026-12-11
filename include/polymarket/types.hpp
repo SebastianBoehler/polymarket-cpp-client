@@ -283,6 +283,11 @@ namespace polymarket
         // WebSocketOptions::inline_dispatch). Lowest latency; callbacks
         // then run on the socket thread and must stay short.
         bool ws_inline_dispatch = false;
+        // Sends custom_feature_enabled with market subscriptions, which makes
+        // the server send best_bid_ask, new_market and market_resolved.
+        // new_market arrives for every new market; turn this off to keep
+        // those frames off a latency-sensitive book connection.
+        bool ws_custom_features = true;
         uint64_t max_book_age_ms = 2000;
         int http_timeout_ms = 5000;
         int max_markets = 50;

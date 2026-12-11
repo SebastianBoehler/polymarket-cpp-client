@@ -196,6 +196,28 @@ For the lowest latency, set `WebSocketOptions::inline_dispatch` (or
 handed to your callbacks on the socket thread, with no copy or thread hop. Keep
 those callbacks short, because a slow callback delays reading the socket.
 
+### Trades, top of book, and market lifecycle
+
+`OrderbookManager` also delivers the market channel's other events as typed
+structs from `<polymarket/market_events.hpp>`:
+
+```cpp
+books.on_last_trade_price([](const polymarket::LastTradePrice &trade) {
+    // trade.price, trade.size, trade.side (taker), trade.transaction_hash
+});
+books.on_best_bid_ask([](const polymarket::BestBidAsk &top) { /* top.best_bid, top.best_ask */ });
+books.on_new_market([](const polymarket::NewMarket &market) { /* market.asset_ids, market.slug */ });
+books.on_market_resolved([](const polymarket::MarketResolved &resolved) {
+    // resolved.winning_asset_id
+});
+```
+
+An event type is parsed only while it has a callback, so book updates cost the
+same with or without them. Trades and top-of-book events arrive for subscribed
+tokens; `new_market` arrives for every new market. `best_bid_ask`, `new_market`,
+and `market_resolved` need `Config::ws_custom_features`, which is on by default.
+Malformed events are dropped and counted in `OrderbookManager::parse_errors()`.
+
 ### Keep connections warm
 
 ```cpp
