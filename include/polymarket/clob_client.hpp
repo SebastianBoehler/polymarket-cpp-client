@@ -20,6 +20,11 @@
 #include <memory>
 #include <mutex>
 
+namespace polymarket::detail
+{
+    class OrderLanes;
+}
+
 namespace polymarket
 {
     class TradeStatusTracker;
@@ -166,7 +171,24 @@ namespace polymarket
         Result<OrderResponse> post_order_result(const PreparedOrder &prepared);
         OrderResponse post_order(const SignedOrder &order, OrderType order_type);
         Result<OrderResponse> post_order_result(const SignedOrder &order, OrderType order_type);
+        // Posts any number of orders: split into /orders requests of at most
+        // max_orders_per_batch, sent concurrently over the order connections
+        // (see set_order_connections). Responses keep the input order.
         std::vector<OrderResponse> post_orders(const std::vector<BatchOrderEntry> &orders);
+        static constexpr std::size_t max_orders_per_batch = 15;
+
+        // Creates and signs orders on up to `workers` threads (0 = one per
+        // hardware thread). Results keep the input order.
+        std::vector<Result<SignedOrder>> create_orders(const std::vector<CreateOrderParams> &params,
+                                                       std::size_t workers = 0);
+
+        // Reserves `connections` warm keep-alive connections for order traffic
+        // (post and cancel), so calls from several threads run in parallel
+        // instead of queuing on one connection. 0 (the default) sends orders
+        // over the shared REST connection. Opens the connections before
+        // returning; false if any could not be opened.
+        bool set_order_connections(std::size_t connections);
+        std::size_t order_connections() const;
 
         // Combined create and post
         OrderResponse create_and_post_order(const CreateOrderParams &params,
@@ -281,6 +303,7 @@ namespace polymarket
             http_.set_timeout_ms(timeout_ms);
             order_http_.set_timeout_ms(timeout_ms);
             data_http_.set_timeout_ms(timeout_ms);
+            refresh_order_lanes();
         }
 
         // Apply transport options in one call
@@ -289,6 +312,7 @@ namespace polymarket
             http_.configure(options);
             order_http_.configure(options);
             data_http_.configure(options);
+            refresh_order_lanes();
         }
 
         // Set proxy for HTTP requests (e.g., "http://user:pass@proxy.example.com:8080")
@@ -297,6 +321,7 @@ namespace polymarket
             http_.set_proxy(proxy_url);
             order_http_.set_proxy(proxy_url);
             data_http_.set_proxy(proxy_url);
+            refresh_order_lanes();
         }
 
         // Order-placement eligibility for this client's route (proxy/interface included)
@@ -311,6 +336,7 @@ namespace polymarket
             http_.set_user_agent(user_agent);
             order_http_.set_user_agent(user_agent);
             data_http_.set_user_agent(user_agent);
+            refresh_order_lanes();
         }
 
         // DNS cache timeout (default: 60s)
@@ -319,6 +345,7 @@ namespace polymarket
             http_.set_dns_cache_timeout(seconds);
             order_http_.set_dns_cache_timeout(seconds);
             data_http_.set_dns_cache_timeout(seconds);
+            refresh_order_lanes();
         }
 
         // TCP keepalive probe interval
@@ -327,6 +354,7 @@ namespace polymarket
             http_.set_keepalive_interval(seconds);
             order_http_.set_keepalive_interval(seconds);
             data_http_.set_keepalive_interval(seconds);
+            refresh_order_lanes();
         }
 
         // Receives Poly-RateLimit-* state reported by order and cancel responses,
@@ -422,6 +450,8 @@ namespace polymarket
         HttpClient order_http_;
         HttpClient data_http_;
         Environment environment_;
+        mutable std::mutex order_lanes_mutex_;
+        std::shared_ptr<detail::OrderLanes> order_lanes_;
         std::string funder_address_;
         SignatureType sig_type_;
 
@@ -476,6 +506,13 @@ namespace polymarket
         std::map<std::string, std::string> get_l2_headers(const std::string &method,
                                                           const std::string &path,
                                                           const std::string &body = "");
+
+        // Sends an authenticated order request over a leased order
+        // connection, or the shared connection when none are reserved.
+        HttpResponse order_request(const char *method, const std::string &path,
+                                   const std::string &body);
+        std::vector<OrderResponse> post_order_batch(const BatchOrderEntry *orders, std::size_t count);
+        void refresh_order_lanes();
 
         std::string order_type_to_string(OrderType type);
         std::string order_side_to_string(OrderSide side);

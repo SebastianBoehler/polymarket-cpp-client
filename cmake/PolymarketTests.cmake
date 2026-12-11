@@ -334,6 +334,10 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_market_frame_parser PRIVATE polymarket::client nlohmann_json::nlohmann_json)
     add_test(NAME test_market_frame_parser COMMAND test_market_frame_parser)
 
+    add_executable(test_clob_order_concurrency tests/test_clob_order_concurrency.cpp)
+    target_link_libraries(test_clob_order_concurrency PRIVATE polymarket::client nlohmann_json::nlohmann_json)
+    add_test(NAME test_clob_order_concurrency COMMAND test_clob_order_concurrency)
+
     add_executable(test_market_feed_sequencing tests/test_market_feed_sequencing.cpp)
     target_include_directories(test_market_feed_sequencing PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_market_feed_sequencing PRIVATE polymarket::client)

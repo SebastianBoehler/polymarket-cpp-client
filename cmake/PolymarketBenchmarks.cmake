@@ -13,6 +13,9 @@ if(POLYMARKET_CLIENT_BUILD_BENCHMARKS)
     target_include_directories(benchmark_ws_parse PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(benchmark_ws_parse PRIVATE polymarket::client)
 
+    add_executable(benchmark_order_submit benchmarks/benchmark_order_submit.cpp)
+    target_link_libraries(benchmark_order_submit PRIVATE polymarket::client)
+
     add_executable(benchmark_ws_dispatch benchmarks/benchmark_ws_dispatch.cpp)
     target_link_libraries(benchmark_ws_dispatch PRIVATE polymarket::client)
 endif()

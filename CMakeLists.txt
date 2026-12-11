@@ -189,6 +189,8 @@ set(POLYMARKET_CLIENT_SOURCES
     src/market_price.cpp
     src/market_price_client.cpp
     src/order_payload.cpp
+    src/order_lanes.cpp
+    src/clob_order_concurrency.cpp
     src/polymarket_events.cpp
     src/polymarket_contracts.cpp
     src/environment.cpp
