@@ -18,9 +18,8 @@ namespace polymarket::detail
     // relative one. A non-empty `fidelity` is a bucket width in whole minutes,
     // sent as bucket_seconds. Throws std::invalid_argument for inputs the API
     // rejects.
-    std::string price_history_query(const std::string &token_id, uint64_t start_ts,
-                                    uint64_t end_ts, const std::string &interval,
-                                    const std::string &fidelity);
+    std::string price_history_query(const std::string &token_id, uint64_t start_ts, uint64_t end_ts,
+                                    const std::string &interval, const std::string &fidelity);
 
     // Follows every cursor page of a price history query. Returns an empty
     // vector when any page fails or is malformed.

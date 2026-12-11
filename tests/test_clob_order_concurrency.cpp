@@ -37,7 +37,7 @@ namespace
     // response mapping is visible.
     class ConcurrentServer
     {
-    public:
+      public:
         explicit ConcurrentServer(int delay_ms) : delay_ms_(delay_ms)
         {
             fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
@@ -62,8 +62,10 @@ namespace
             ::close(fd_);
             acceptor_.join();
             std::lock_guard lock(mutex_);
-            for (const int client : clients_) ::shutdown(client, SHUT_RDWR);
-            for (auto &thread : threads_) thread.join();
+            for (const int client : clients_)
+                ::shutdown(client, SHUT_RDWR);
+            for (auto &thread : threads_)
+                thread.join();
         }
 
         std::string url() const { return "http://127.0.0.1:" + std::to_string(port_); }
@@ -75,7 +77,7 @@ namespace
         }
         bool authenticated() const { return authenticated_; }
 
-    private:
+      private:
         void accept_loop()
         {
             while (running_)
@@ -123,22 +125,24 @@ namespace
         void respond(int client, const std::string &head, const std::string &body)
         {
             std::string reply = "{}";
-            if (head.rfind("GET /tick-size", 0) == 0)
-                reply = R"({"minimum_tick_size":"0.01"})";
+            if (head.rfind("GET /tick-size", 0) == 0) reply = R"({"minimum_tick_size":"0.01"})";
             if (head.rfind("POST /orders ", 0) == 0)
             {
                 const int now = ++in_flight_;
                 int seen = max_in_flight_;
-                while (now > seen && !max_in_flight_.compare_exchange_weak(seen, now)) {}
+                while (now > seen && !max_in_flight_.compare_exchange_weak(seen, now))
+                {
+                }
                 if (head.find("POLY_SIGNATURE") == std::string::npos &&
                     head.find("poly_signature") == std::string::npos)
                     authenticated_ = false;
                 const auto orders = nlohmann::json::parse(body);
                 auto responses = nlohmann::json::array();
                 for (const auto &entry : orders)
-                    responses.push_back({{"success", true},
-                                         {"orderID", std::to_string(entry["order"]["salt"].get<long long>())},
-                                         {"status", "live"}});
+                    responses.push_back(
+                        {{"success", true},
+                         {"orderID", std::to_string(entry["order"]["salt"].get<long long>())},
+                         {"status", "live"}});
                 {
                     std::lock_guard lock(mutex_);
                     batch_sizes_.push_back(orders.size());
@@ -147,8 +151,9 @@ namespace
                 --in_flight_;
                 reply = responses.dump();
             }
-            const auto wire = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
-                              std::to_string(reply.size()) + "\r\nConnection: keep-alive\r\n\r\n" + reply;
+            const auto wire =
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
+                std::to_string(reply.size()) + "\r\nConnection: keep-alive\r\n\r\n" + reply;
             (void)::write(client, wire.data(), wire.size());
         }
 
@@ -168,8 +173,10 @@ namespace
         std::vector<std::size_t> batch_sizes_;
     };
 
-    constexpr const char *kPrivateKey = "0x0000000000000000000000000000000000000000000000000000000000000001";
-    const std::string kToken = "53135072462907880191400140706440867753044989936304433583131786753949599718775";
+    constexpr const char *test_private_key =
+        "0x0000000000000000000000000000000000000000000000000000000000000001";
+    const std::string test_token =
+        "53135072462907880191400140706440867753044989936304433583131786753949599718775";
 
     std::vector<BatchOrderEntry> sample_orders(std::size_t count)
     {
@@ -189,30 +196,33 @@ namespace
         if (responses.size() != count) return false;
         for (std::size_t index = 0; index < count; ++index)
         {
-            if (!responses[index].success || responses[index].order_id != std::to_string(1000 + index))
+            if (!responses[index].success ||
+                responses[index].order_id != std::to_string(1000 + index))
                 return false;
         }
         return true;
     }
-}
+} // namespace
 
 int main()
 {
     const ApiCredentials credentials{"test-key", "c2VjcmV0", "test-pass"};
     {
         ConcurrentServer server(0);
-        ClobClient client(server.url(), 137, kPrivateKey, credentials);
+        ClobClient client(server.url(), 137, test_private_key, credentials);
         const auto responses = client.post_orders(sample_orders(40));
-        check(responses_follow_input(responses, 40), "batches keep input order without order connections");
+        check(responses_follow_input(responses, 40),
+              "batches keep input order without order connections");
         auto sizes = server.batch_sizes();
-        check(sizes == std::vector<std::size_t>({15, 15, 10}), "orders are split into batches of 15");
+        check(sizes == std::vector<std::size_t>({15, 15, 10}),
+              "orders are split into batches of 15");
         check(server.max_in_flight() == 1, "the shared connection sends one batch at a time");
         check(client.post_orders({}).empty(), "no orders, no request");
         check(server.authenticated(), "batch requests carry L2 headers");
     }
     {
         ConcurrentServer server(150);
-        ClobClient client(server.url(), 137, kPrivateKey, credentials);
+        ClobClient client(server.url(), 137, test_private_key, credentials);
         check(client.set_order_connections(3), "order connections open");
         check(client.order_connections() == 3, "order connection count");
         const auto responses = client.post_orders(sample_orders(45));
@@ -222,25 +232,31 @@ int main()
         // Independent callers no longer queue behind one connection either.
         std::vector<std::thread> callers;
         std::atomic<int> accepted{0};
+        callers.reserve(3);
         for (int caller = 0; caller < 3; ++caller)
-            callers.emplace_back([&]
-                                 { if (responses_follow_input(client.post_orders(sample_orders(2)), 2)) accepted++; });
-        for (auto &caller : callers) caller.join();
+            callers.emplace_back(
+                [&]
+                {
+                    if (responses_follow_input(client.post_orders(sample_orders(2)), 2)) accepted++;
+                });
+        for (auto &caller : callers)
+            caller.join();
         check(accepted == 3, "concurrent callers all succeed");
 
         client.set_timeout_ms(4000); // rebuilds the order connections
         check(client.order_connections() == 3, "transport changes keep the order connection count");
-        check(responses_follow_input(client.post_orders(sample_orders(16)), 16), "rebuilt connections work");
+        check(responses_follow_input(client.post_orders(sample_orders(16)), 16),
+              "rebuilt connections work");
         check(client.set_order_connections(0) && client.order_connections() == 0,
               "order connections can be released");
     }
     {
         ConcurrentServer server(0);
-        ClobClient client(server.url(), 137, kPrivateKey, credentials);
+        ClobClient client(server.url(), 137, test_private_key, credentials);
         std::vector<CreateOrderParams> params(24);
         for (std::size_t index = 0; index < params.size(); ++index)
         {
-            params[index].token_id = kToken;
+            params[index].token_id = test_token;
             params[index].price = 0.01 * static_cast<double>(1 + index);
             params[index].size = 10.0 + static_cast<double>(index);
             params[index].tick_size = "0.01";
@@ -251,14 +267,16 @@ int main()
         for (std::size_t index = 0; all_match && index < params.size(); ++index)
         {
             const auto sequential = client.create_order(params[index]);
-            all_match = created[index] && created[index].value().maker_amount == sequential.maker_amount &&
+            all_match = created[index] &&
+                        created[index].value().maker_amount == sequential.maker_amount &&
                         created[index].value().taker_amount == sequential.taker_amount &&
                         !created[index].value().signature.empty();
         }
         check(all_match, "parallel creation matches sequential creation in input order");
         params[3].price = -1.0;
         const auto with_failure = client.create_orders(params, 4);
-        check(!with_failure[3] && with_failure[2] && with_failure[4], "one invalid order fails alone");
+        check(!with_failure[3] && with_failure[2] && with_failure[4],
+              "one invalid order fails alone");
     }
     return failures == 0 ? 0 : 1;
 }

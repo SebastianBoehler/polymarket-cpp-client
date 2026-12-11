@@ -17,14 +17,13 @@ namespace clob_test
             LocalServer server;
             auto client = authenticated_client(server.url());
             server.enqueue(empty_page);
-            const auto orders =
-                client.get_open_orders_result(OpenOrderFilter{"0xcond+/", "123"});
+            const auto orders = client.get_open_orders_result(OpenOrderFilter{"0xcond+/", "123"});
             const auto requests = server.requests();
             return check(orders.ok() && orders.value().empty(),
                          "a market and asset filter must load") &&
-                   check(requests.size() == 1 &&
-                             requests[0].target == "/data/orders?market=0xcond%2B%2F"
-                                                   "&asset_id=123&next_cursor=MA%3D%3D",
+                   check(requests.size() == 1 && requests[0].target ==
+                                                     "/data/orders?market=0xcond%2B%2F"
+                                                     "&asset_id=123&next_cursor=MA%3D%3D",
                          "the filter must send market and asset_id") &&
                    check(requests[0].headers.at("poly_signature") ==
                              expected_signature(requests[0], "/data/orders"),

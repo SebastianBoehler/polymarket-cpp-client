@@ -66,9 +66,8 @@ namespace polymarket
         const std::string body = json{{"heartbeat_id", heartbeats.heartbeat_id()}}.dump();
         // The dedicated order connection: with reserved order lanes it is
         // otherwise idle, so a heartbeat never holds a lane an order needs.
-        const auto response =
-            order_http_.post(heartbeats_endpoint, body,
-                             get_l2_headers("POST", heartbeats_endpoint, body));
+        const auto response = order_http_.post(heartbeats_endpoint, body,
+                                               get_l2_headers("POST", heartbeats_endpoint, body));
 
         if (!response.ok())
         {

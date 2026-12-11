@@ -82,12 +82,10 @@ namespace polymarket::detail
                 resync = applied.status == StreamApply::Resync;
                 if (!resync &&
                     (!applied.applied() ||
-                     !stream_is_current(expected_generation,
-                                        expected_websocket_generation)))
+                     !stream_is_current(expected_generation, expected_websocket_generation)))
                     return;
                 top = applied.top;
-                if (!resync && callbacks->update)
-                    callback_book = orderbooks_.at(event.asset_id);
+                if (!resync && callbacks->update) callback_book = orderbooks_.at(event.asset_id);
             }
 
             std::shared_lock market_lock(markets_mutex_);
@@ -95,13 +93,11 @@ namespace polymarket::detail
             if (resync)
             {
                 // Drop the stale leg now; the resnapshot rebuilds it.
-                if (found != markets_.end())
-                    reset_market_leg(*found->second, event.asset_id);
+                if (found != markets_.end()) reset_market_leg(*found->second, event.asset_id);
             }
             else
             {
-                if (!stream_is_current(expected_generation,
-                                       expected_websocket_generation) ||
+                if (!stream_is_current(expected_generation, expected_websocket_generation) ||
                     found == markets_.end())
                     return;
                 auto &market = *found->second;
@@ -124,8 +120,7 @@ namespace polymarket::detail
         if (resync)
         {
             if (stream_is_current(expected_generation, expected_websocket_generation))
-                websocket_.request_resnapshot(
-                    "market feed sequence gap; resnapshot required");
+                websocket_.request_resnapshot("market feed sequence gap; resnapshot required");
             return;
         }
 

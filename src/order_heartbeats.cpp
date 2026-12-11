@@ -11,7 +11,7 @@ namespace polymarket::detail
         // Bounds a server-requested wait so the deadline arithmetic cannot
         // overflow; a wait this long already lets the server cancel orders.
         constexpr double max_retry_after_seconds = 3600.0;
-    }
+    } // namespace
 
     OrderHeartbeats::~OrderHeartbeats()
     {
@@ -46,9 +46,8 @@ namespace polymarket::detail
         std::lock_guard lock(loop_mutex_);
         stop_requested_ = false;
         running_ = true;
-        thread_ = std::thread(
-            [this, interval, send = std::move(send), on_error = std::move(on_error)]
-            { run(interval, send, on_error); });
+        thread_ = std::thread([this, interval, send = std::move(send),
+                               on_error = std::move(on_error)] { run(interval, send, on_error); });
     }
 
     void OrderHeartbeats::stop()

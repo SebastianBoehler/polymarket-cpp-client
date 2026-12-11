@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -8,7 +9,7 @@ namespace polymarket
     // The position system a market lives on. Gamma and the CLOB report it as
     // the market `version`: "v1" for CTF markets and "v2" for Polymarket
     // Protocol V2 markets (created from 2026-12-01).
-    enum class MarketProtocol
+    enum class MarketProtocol : std::uint8_t
     {
         Ctf, // "v1": ConditionalTokens positions, CTF Exchange, order domain "2"
         V2   // "v2": PositionManager positions, ExchangeV3, order domain "3"
@@ -38,7 +39,7 @@ namespace polymarket
 
     // Resolution state of a Protocol V2 market, read from Gamma
     // `resolutionStatus`. CTF markets keep using `umaResolutionStatus`.
-    enum class V2ResolutionStatus
+    enum class V2ResolutionStatus : std::uint8_t
     {
         Inactive,
         Active,

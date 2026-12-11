@@ -158,12 +158,8 @@ namespace polymarket
         }
 
         const std::string body_str = detail::batch_order_payload_body(
-            orders, count,
-            api_creds_ ? api_creds_->api_key : "",
-            [this](OrderType type)
-            {
-                return order_type_to_string(type);
-            });
+            orders, count, api_creds_ ? api_creds_->api_key : "",
+            [this](OrderType type) { return order_type_to_string(type); });
         auto response = order_request("POST", "/orders", body_str);
         notify_rate_limit(response, RateLimitUpdate::Bucket::Order);
 
@@ -178,13 +174,12 @@ namespace polymarket
             auto response_json = json::parse(response.body);
             if (!response_json.is_array())
             {
-                return failed_order_responses(
-                    count, "Batch order response must be an array");
+                return failed_order_responses(count, "Batch order response must be an array");
             }
             if (response_json.size() != count)
             {
-                return failed_order_responses(
-                    count, "Batch order response count did not match request");
+                return failed_order_responses(count,
+                                              "Batch order response count did not match request");
             }
             for (const auto &item : response_json)
             {
@@ -202,8 +197,8 @@ namespace polymarket
         }
         catch (const std::exception &ex)
         {
-            return failed_order_responses(
-                count, std::string("Invalid batch order response: ") + ex.what());
+            return failed_order_responses(count, std::string("Invalid batch order response: ") +
+                                                     ex.what());
         }
 
         return results;

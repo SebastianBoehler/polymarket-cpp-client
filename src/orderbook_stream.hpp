@@ -3,6 +3,7 @@
 #include "polymarket/orderbook.hpp"
 #include "websocket_resilience.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <functional>
 #include <optional>
@@ -27,7 +28,7 @@ namespace polymarket::detail
     // arrived; deltas for other assets are dropped.
     using StreamCursors = std::unordered_map<std::string, StreamSequence>;
 
-    enum class StreamApply
+    enum class StreamApply : std::uint8_t
     {
         Ignored, // no book yet, stale snapshot, or duplicate deltas
         Applied,
@@ -43,14 +44,11 @@ namespace polymarket::detail
 
     // Applies one event under the market-feed sequencing rules
     // (docs.polymarket.com/nex/market-feed-sequencing).
-    StreamApplyResult apply_stream_book_event(
-        std::unordered_map<std::string, Orderbook> &books,
-        StreamCursors &cursors,
-        const MarketBookEvent &event,
-        uint64_t received_ns);
-    void invalidate_stream_books(
-        std::unordered_map<std::string, Orderbook> &books,
-        StreamCursors &cursors);
+    StreamApplyResult apply_stream_book_event(std::unordered_map<std::string, Orderbook> &books,
+                                              StreamCursors &cursors, const MarketBookEvent &event,
+                                              uint64_t received_ns);
+    void invalidate_stream_books(std::unordered_map<std::string, Orderbook> &books,
+                                 StreamCursors &cursors);
     void dispatch_arb_callbacks(std::shared_ptr<LiveMarketState> market,
                                 const MarketState &snapshot,
                                 StreamGenerationPermit permit,

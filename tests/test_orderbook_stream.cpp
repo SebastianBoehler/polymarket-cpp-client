@@ -142,25 +142,21 @@ int main()
 
     std::unordered_map<std::string, Orderbook> guarded_books;
     detail::StreamCursors snapshot_ready;
-    if (!check(detail::apply_stream_book_event(guarded_books, snapshot_ready,
-                                                snapshots[0], 1000)
+    if (!check(detail::apply_stream_book_event(guarded_books, snapshot_ready, snapshots[0], 1000)
                    .applied(),
                "snapshot enables a stream leg") ||
-        !check(detail::apply_stream_book_event(guarded_books, snapshot_ready,
-                                                snapshots[1], 1000)
+        !check(detail::apply_stream_book_event(guarded_books, snapshot_ready, snapshots[1], 1000)
                    .applied(),
                "second snapshot enables its stream leg"))
     {
         return 1;
     }
     detail::invalidate_stream_books(guarded_books, snapshot_ready);
-    if (!check(!detail::apply_stream_book_event(guarded_books, snapshot_ready,
-                                                 changes[0], 2000)
+    if (!check(!detail::apply_stream_book_event(guarded_books, snapshot_ready, changes[0], 2000)
                     .applied(),
                "delta after a stream gap is ignored") ||
         !check(guarded_books.empty(), "gap leaves no stale book") ||
-        !check(detail::apply_stream_book_event(guarded_books, snapshot_ready,
-                                                snapshots[0], 3000)
+        !check(detail::apply_stream_book_event(guarded_books, snapshot_ready, snapshots[0], 3000)
                    .applied(),
                "fresh snapshot re-enables one leg") ||
         !check(snapshot_ready.count("yes") == 1 && snapshot_ready.count("no") == 0,

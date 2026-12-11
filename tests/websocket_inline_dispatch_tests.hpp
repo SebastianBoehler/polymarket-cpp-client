@@ -42,19 +42,24 @@ namespace websocket_test
         std::mutex mutex;
         std::vector<std::string> received;
         std::thread::id callback_thread;
-        client.on_message([&](const std::string &message)
-                          {
-            std::lock_guard lock(mutex);
-            callback_thread = std::this_thread::get_id();
-            received.push_back(message); });
+        client.on_message(
+            [&](const std::string &message)
+            {
+                std::lock_guard lock(mutex);
+                callback_thread = std::this_thread::get_id();
+                received.push_back(message);
+            });
 
         constexpr int count = 200;
         bool sent = client.connect() && server.wait_for_connections(1, std::chrono::seconds(1));
         for (int index = 0; sent && index < count; ++index)
             sent = server.send_to_clients(std::to_string(index));
-        const bool delivered = sent && inline_wait([&]
-                                                   { std::lock_guard lock(mutex);
-                                                     return received.size() == count; });
+        const bool delivered = sent && inline_wait(
+                                           [&]
+                                           {
+                                               std::lock_guard lock(mutex);
+                                               return received.size() == count;
+                                           });
         client.stop();
 
         std::lock_guard lock(mutex);
@@ -63,7 +68,8 @@ namespace websocket_test
             ordered = received[index] == std::to_string(index);
         if (!delivered || !ordered || callback_thread == std::this_thread::get_id())
         {
-            std::cerr << "failed: inline dispatch must deliver frames in order on the transport thread\n";
+            std::cerr
+                << "failed: inline dispatch must deliver frames in order on the transport thread\n";
             return false;
         }
         return true;
@@ -83,11 +89,14 @@ namespace websocket_test
         std::atomic<int> gaps{0};
         std::atomic<int> messages{0};
         client.on_stream_gap([&](uint64_t) { gaps++; });
-        client.on_message([&](const std::string &)
-                          {
-            if (messages++ == 0) throw std::runtime_error("callback failure"); });
+        client.on_message(
+            [&](const std::string &)
+            {
+                if (messages++ == 0) throw std::runtime_error("callback failure");
+            });
 
-        const bool sent = client.connect() && server.wait_for_connections(1, std::chrono::seconds(1)) &&
+        const bool sent = client.connect() &&
+                          server.wait_for_connections(1, std::chrono::seconds(1)) &&
                           server.send_to_clients("first");
         // A failed callback requests a resnapshot: the client reconnects.
         const bool reconnected = sent && server.wait_for_connections(2, std::chrono::seconds(2)) &&
@@ -107,4 +116,4 @@ namespace websocket_test
     {
         return run_inline_order_test() && run_inline_callback_failure_test();
     }
-}
+} // namespace websocket_test

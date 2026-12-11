@@ -131,7 +131,8 @@ int main()
         "version":"v1","outcomes":"[\"Up\",\"Down\"]","clobTokenIds":"[\"101\",\"102\"]",
         "active":true,"closed":false,"acceptingOrders":true,"orderPriceMinTickSize":0.01,
         "orderMinSize":5,"negRisk":false,"feesEnabled":true,
-        "feeSchedule":{"exponent":1,"rate":0.07,"takerOnly":true}}]}])", "btc");
+        "feeSchedule":{"exponent":1,"rate":0.07,"takerOnly":true}}]}])",
+                                                       "btc");
     if (!check(gamma.has_value(), "Gamma fixture parsed") ||
         !check(gamma->token_yes == "101" && gamma->token_no == "102" &&
                    gamma->protocol == MarketProtocol::Ctf,

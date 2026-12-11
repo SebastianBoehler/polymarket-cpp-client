@@ -48,4 +48,4 @@ namespace polymarket::detail
                           });
         return warmed;
     }
-}
+} // namespace polymarket::detail

@@ -19,8 +19,8 @@ namespace polymarket
     {
         namespace
         {
-            constexpr const char *PRICE_HISTORY_ENDPOINT = "/v2/prices-history";
-            constexpr std::int64_t MAX_BUCKET_MINUTES = 1440;
+            constexpr const char *price_history_endpoint = "/v2/prices-history";
+            constexpr std::int64_t max_bucket_minutes = 1440;
 
             std::int64_t bucket_seconds(const std::string &fidelity)
             {
@@ -28,7 +28,7 @@ namespace polymarket
                 const auto *end = fidelity.data() + fidelity.size();
                 const auto [ptr, error] = std::from_chars(fidelity.data(), end, minutes);
                 if (error != std::errc{} || ptr != end || minutes <= 0 ||
-                    minutes > MAX_BUCKET_MINUTES)
+                    minutes > max_bucket_minutes)
                     throw std::invalid_argument(
                         "price history fidelity must be whole minutes up to 1440");
                 return minutes * 60;
@@ -47,8 +47,7 @@ namespace polymarket
                         throw std::invalid_argument("price history timestamp must be positive");
                     if (!(item.price >= 0.0 && item.price <= 1.0))
                         throw std::invalid_argument("price history price must be within [0, 1]");
-                    page.items.push_back(
-                        {static_cast<uint64_t>(item.timestamp), item.price});
+                    page.items.push_back({static_cast<uint64_t>(item.timestamp), item.price});
                 }
                 page.next_cursor = std::move(source.next_cursor);
                 page.has_more = source.has_more;
@@ -88,8 +87,8 @@ namespace polymarket
             try
             {
                 auto points = keyset_pager<PriceHistoryPoint>(
-                                  PRICE_HISTORY_ENDPOINT, query, data_price_history_page_size,
-                                  {}, std::nullopt, "cursor", fetch, parse_page)
+                                  price_history_endpoint, query, data_price_history_page_size, {},
+                                  std::nullopt, "cursor", fetch, parse_page)
                                   .collect();
                 return points ? std::move(points.value()) : std::vector<PriceHistoryPoint>{};
             }
@@ -107,6 +106,7 @@ namespace polymarket
         const auto query =
             detail::price_history_query(token_id, start_ts, end_ts, interval, fidelity);
         return detail::fetch_price_history_pages(
-            query, [this](const std::string &path) { return read([&] { return data_http_.get(path); }); });
+            query,
+            [this](const std::string &path) { return read([&] { return data_http_.get(path); }); });
     }
 } // namespace polymarket

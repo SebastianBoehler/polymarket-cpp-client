@@ -14,9 +14,9 @@ namespace polymarket::detail
 {
     namespace
     {
-        constexpr const char *POSITIONS_ENDPOINT = "/v2/positions";
+        constexpr const char *positions_endpoint = "/v2/positions";
         // The Data API reports an unlabeled outcome as null; Position keeps 999.
-        constexpr int UNLABELED_OUTCOME_INDEX = 999;
+        constexpr int unlabeled_outcome_index = 999;
 
         Position to_position(DataPosition &&item)
         {
@@ -41,7 +41,7 @@ namespace polymarket::detail
             position.icon = std::move(item.icon);
             position.event_slug = std::move(item.event_slug);
             position.outcome = std::move(item.outcome);
-            position.outcome_index = item.outcome_index.value_or(UNLABELED_OUTCOME_INDEX);
+            position.outcome_index = item.outcome_index.value_or(unlabeled_outcome_index);
             position.opposite_outcome = std::move(item.opposite_outcome);
             position.opposite_asset = std::move(item.opposite_asset_id);
             position.end_date = std::move(item.end_date);
@@ -56,7 +56,8 @@ namespace polymarket::detail
                 throw std::invalid_argument("positions page exceeds the requested limit");
             Page<Position> page;
             page.items.reserve(source.items.size());
-            for (auto &item : source.items) page.items.push_back(to_position(std::move(item)));
+            for (auto &item : source.items)
+                page.items.push_back(to_position(std::move(item)));
             page.next_cursor = std::move(source.next_cursor);
             page.counted = source.counted;
             page.has_more = source.has_more;
@@ -92,9 +93,9 @@ namespace polymarket::detail
         }
         catch (const std::invalid_argument &ex)
         {
-            invalid = invalid_argument_error(ex.what(), POSITIONS_ENDPOINT);
+            invalid = invalid_argument_error(ex.what(), positions_endpoint);
         }
-        return keyset_pager<Position>(POSITIONS_ENDPOINT, query, data_max_page_size, resume,
+        return keyset_pager<Position>(positions_endpoint, query, data_max_page_size, resume,
                                       std::move(invalid), "cursor", std::move(fetch),
                                       parse_position_page);
     }

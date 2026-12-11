@@ -85,7 +85,8 @@ namespace polymarket
         MarketProtocol resolve_protocol(const std::string &token_id,
                                         const std::optional<MarketProtocol> &requested)
         {
-            const auto protocol = is_v2_position_id(token_id) ? MarketProtocol::V2 : MarketProtocol::Ctf;
+            const auto protocol =
+                is_v2_position_id(token_id) ? MarketProtocol::V2 : MarketProtocol::Ctf;
             if (requested && *requested != protocol)
             {
                 throw std::invalid_argument(
@@ -122,10 +123,10 @@ namespace polymarket
         const auto validated_price = detail::validate_order_price(
             params.price, tick_size);
         // V2 orders always settle on ExchangeV3, so they need no neg-risk lookup.
-        const bool is_neg_risk =
-            protocol == MarketProtocol::V2
-                ? false
-                : params.neg_risk ? *params.neg_risk : resolve_neg_risk(neg_risk_result(params.token_id));
+        const bool is_neg_risk = protocol == MarketProtocol::V2 ? false
+                                 : params.neg_risk
+                                     ? *params.neg_risk
+                                     : resolve_neg_risk(neg_risk_result(params.token_id));
         const auto exchange_for = [&](const detail::OrderExecutionContext &context)
         {
             return protocol == MarketProtocol::V2 ? get_exchange_v3_address()
@@ -231,10 +232,10 @@ namespace polymarket
         const auto validated_price = detail::validate_order_price(price, tick_size);
 
         // V2 orders always settle on ExchangeV3, so they need no neg-risk lookup.
-        const bool is_neg_risk =
-            protocol == MarketProtocol::V2
-                ? false
-                : params.neg_risk ? *params.neg_risk : resolve_neg_risk(neg_risk_result(params.token_id));
+        const bool is_neg_risk = protocol == MarketProtocol::V2 ? false
+                                 : params.neg_risk
+                                     ? *params.neg_risk
+                                     : resolve_neg_risk(neg_risk_result(params.token_id));
         const auto exchange_for = [&](const detail::OrderExecutionContext &context)
         {
             return protocol == MarketProtocol::V2 ? get_exchange_v3_address()
@@ -259,8 +260,7 @@ namespace polymarket
         order_data.builder = params.builder_code;
         order_data.signature_type = sig_type_;
 
-        return {order_signer_->sign_order(order_data, exchange_for(context), protocol),
-                order_type};
+        return {order_signer_->sign_order(order_data, exchange_for(context), protocol), order_type};
     }
 
     Result<PreparedOrder> ClobClient::create_market_order_result(

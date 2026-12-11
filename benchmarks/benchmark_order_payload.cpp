@@ -34,7 +34,8 @@ namespace
         for (int i = 0; i < iterations; ++i)
             bytes += serialize(order).size();
         const auto elapsed = std::chrono::steady_clock::now() - start;
-        const auto elapsed_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count();
+        const auto elapsed_ns =
+            std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count();
         std::cout << "benchmark=order_payload mode=" << name << " iterations=" << iterations
                   << " avg_ns=" << static_cast<double>(elapsed_ns) / iterations
                   << " bytes=" << bytes << "\n";

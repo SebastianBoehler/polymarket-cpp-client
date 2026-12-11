@@ -50,8 +50,9 @@ namespace polymarket
         {
             try
             {
-                entry->second = hash_domain("Polymarket CTF Exchange", order_domain_version(protocol),
-                                            chain_id_, exchange_address);
+                entry->second =
+                    hash_domain("Polymarket CTF Exchange", order_domain_version(protocol),
+                                chain_id_, exchange_address);
             }
             catch (...)
             {

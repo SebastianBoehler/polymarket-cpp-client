@@ -175,8 +175,8 @@ namespace polymarket
         for (const auto *operator_address :
              {&contracts.standard_exchange, &contracts.neg_risk_exchange,
               &contracts.collateral_adapter, &contracts.neg_risk_collateral_adapter,
-              &contracts.auto_redeem_operator, &contracts.binary_module,
-              &contracts.neg_risk_module, &contracts.neg_risk_adapter})
+              &contracts.auto_redeem_operator, &contracts.binary_module, &contracts.neg_risk_module,
+              &contracts.neg_risk_adapter})
             required.erc1155.push_back({ctf, *operator_address});
         for (const auto *operator_address : {&contracts.protocol_v2_router, &contracts.exchange_v3,
                                              &contracts.auto_redeem_operator})

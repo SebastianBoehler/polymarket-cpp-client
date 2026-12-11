@@ -55,8 +55,7 @@ namespace polymarket::detail::reference
 
         PriceLevel parse_level(const json &level)
         {
-            PriceLevel parsed{json_number(level.at("price")),
-                              json_number(level.at("size"))};
+            PriceLevel parsed{json_number(level.at("price")), json_number(level.at("size"))};
             if (parsed.price <= 0.0 || parsed.price >= 1.0 || parsed.size < 0.0)
             {
                 throw std::invalid_argument("orderbook level is outside the market range");
@@ -69,8 +68,7 @@ namespace polymarket::detail::reference
             if (!message.contains("bids") || !message["bids"].is_array() ||
                 !message.contains("asks") || !message["asks"].is_array())
             {
-                throw std::invalid_argument(
-                    "book snapshot requires bids and asks arrays");
+                throw std::invalid_argument("book snapshot requires bids and asks arrays");
             }
 
             // Emits each side in book order (bids descending, asks
@@ -83,8 +81,7 @@ namespace polymarket::detail::reference
                 {
                     if (!level.is_object())
                     {
-                        throw std::invalid_argument(
-                            "orderbook level must be an object");
+                        throw std::invalid_argument("orderbook level must be an object");
                     }
                     output.push_back(parse_level(level));
                 }
@@ -103,7 +100,7 @@ namespace polymarket::detail::reference
             parse_side(message["asks"], event.asks, false);
         }
 
-    }
+    } // namespace
 
     std::vector<MarketBookEvent> parse_market_book_events_reference(const std::string &message)
     {
@@ -117,16 +114,14 @@ namespace polymarket::detail::reference
                 if (!item.is_object() || !item.contains("asset_id") ||
                     !item["asset_id"].is_string())
                 {
-                    throw std::invalid_argument(
-                        "book snapshot requires a string asset_id");
+                    throw std::invalid_argument("book snapshot requires a string asset_id");
                 }
                 MarketBookEvent event;
                 event.asset_id = item["asset_id"].get<std::string>();
                 event.snapshot = true;
                 if (event.asset_id.empty())
                 {
-                    throw std::invalid_argument(
-                        "book snapshot asset_id must not be empty");
+                    throw std::invalid_argument("book snapshot asset_id must not be empty");
                 }
                 parse_snapshot(item, event);
                 events.push_back(std::move(event));
@@ -151,7 +146,8 @@ namespace polymarket::detail::reference
                     {
                         continue;
                     }
-                    auto event = std::find_if(events.begin(), events.end(), [&asset_id](const auto &candidate)
+                    auto event = std::find_if(events.begin(), events.end(),
+                                              [&asset_id](const auto &candidate)
                                               { return candidate.asset_id == asset_id; });
                     if (event == events.end())
                     {
@@ -164,8 +160,7 @@ namespace polymarket::detail::reference
                     if (!buy && (side_field == change.end() ||
                                  side_field->get_ref<const std::string &>() != "SELL"))
                     {
-                        throw std::invalid_argument(
-                            "price change side must be BUY or SELL");
+                        throw std::invalid_argument("price change side must be BUY or SELL");
                     }
                     event->changes.push_back({buy, parse_level(change)});
                 }
@@ -184,4 +179,4 @@ namespace polymarket::detail::reference
         return events;
     }
 
-}
+} // namespace polymarket::detail::reference

@@ -66,22 +66,28 @@ namespace polymarket::detail
                 throw std::invalid_argument("book snapshot requires bids and asks arrays");
             output.clear();
             output.reserve(32);
-            json_scan::array(cursor, [&output](Cursor &element)
-            {
-                if (element.peek() != '{')
-                    throw std::invalid_argument("orderbook level must be an object");
-                Scalar price;
-                Scalar size;
-                json_scan::object(element, [&](const json_scan::String &key, Cursor &value)
-                {
-                    std::string scratch;
-                    const auto name = text_of(key, scratch);
-                    if (name == "price") read_once(price, value);
-                    else if (name == "size") read_once(size, value);
-                    else value.skip();
-                });
-                output.push_back(to_level(price, size));
-            });
+            json_scan::array(cursor,
+                             [&output](Cursor &element)
+                             {
+                                 if (element.peek() != '{')
+                                     throw std::invalid_argument(
+                                         "orderbook level must be an object");
+                                 Scalar price;
+                                 Scalar size;
+                                 json_scan::object(element,
+                                                   [&](const json_scan::String &key, Cursor &value)
+                                                   {
+                                                       std::string scratch;
+                                                       const auto name = text_of(key, scratch);
+                                                       if (name == "price")
+                                                           read_once(price, value);
+                                                       else if (name == "size")
+                                                           read_once(size, value);
+                                                       else
+                                                           value.skip();
+                                                   });
+                                 output.push_back(to_level(price, size));
+                             });
             // Emit book order (bids descending, asks ascending) so applying
             // the snapshot needs no second sort.
             const auto ordered = [bids](const PriceLevel &left, const PriceLevel &right)
@@ -97,9 +103,9 @@ namespace polymarket::detail
         MarketBookEvent &delta_event(std::vector<MarketBookEvent> &events,
                                      std::string_view asset_id)
         {
-            const auto found = std::find_if(events.begin(), events.end(),
-                                            [asset_id](const MarketBookEvent &event)
-                                            { return !event.snapshot && event.asset_id == asset_id; });
+            const auto found =
+                std::find_if(events.begin(), events.end(), [asset_id](const MarketBookEvent &event)
+                             { return !event.snapshot && event.asset_id == asset_id; });
             if (found != events.end()) return *found;
             events.push_back({std::string(asset_id)});
             return events.back();
@@ -114,40 +120,50 @@ namespace polymarket::detail
                 return;
             }
             if (next != '[') throw std::invalid_argument("price_changes must be an array");
-            json_scan::array(cursor, [&events](Cursor &element)
-            {
-                if (element.peek() != '{')
-                    throw std::invalid_argument("price change must be an object");
-                Scalar asset, side, price, size, epoch, seq;
-                json_scan::object(element, [&](const json_scan::String &key, Cursor &value)
+            json_scan::array(
+                cursor,
+                [&events](Cursor &element)
                 {
-                    std::string scratch;
-                    const auto name = text_of(key, scratch);
-                    if (name == "asset_id") read_once(asset, value);
-                    else if (name == "side") read_once(side, value);
-                    else if (name == "price") read_once(price, value);
-                    else if (name == "size") read_once(size, value);
-                    else if (name == "epoch") read_once(epoch, value);
-                    else if (name == "seq") read_once(seq, value);
-                    else value.skip();
+                    if (element.peek() != '{')
+                        throw std::invalid_argument("price change must be an object");
+                    Scalar asset, side, price, size, epoch, seq;
+                    json_scan::object(element,
+                                      [&](const json_scan::String &key, Cursor &value)
+                                      {
+                                          std::string scratch;
+                                          const auto name = text_of(key, scratch);
+                                          if (name == "asset_id")
+                                              read_once(asset, value);
+                                          else if (name == "side")
+                                              read_once(side, value);
+                                          else if (name == "price")
+                                              read_once(price, value);
+                                          else if (name == "size")
+                                              read_once(size, value);
+                                          else if (name == "epoch")
+                                              read_once(epoch, value);
+                                          else if (name == "seq")
+                                              read_once(seq, value);
+                                          else
+                                              value.skip();
+                                      });
+                    if (asset.kind == Scalar::Kind::Missing) return;
+                    if (asset.kind != Scalar::Kind::String)
+                        throw std::invalid_argument("price change asset_id must be a string");
+                    std::string asset_scratch;
+                    const auto asset_id = text_of(asset.text, asset_scratch);
+                    if (asset_id.empty()) return;
+                    std::string side_scratch;
+                    const auto side_text = side.kind == Scalar::Kind::String
+                                               ? text_of(side.text, side_scratch)
+                                               : std::string_view{};
+                    const bool buy = side_text == "BUY";
+                    if (!buy && side_text != "SELL")
+                        throw std::invalid_argument("price change side must be BUY or SELL");
+                    const auto level = to_level(price, size);
+                    const auto sequence = to_sequence(epoch, seq);
+                    delta_event(events, asset_id).changes.push_back({buy, level, sequence});
                 });
-                if (asset.kind == Scalar::Kind::Missing) return;
-                if (asset.kind != Scalar::Kind::String)
-                    throw std::invalid_argument("price change asset_id must be a string");
-                std::string asset_scratch;
-                const auto asset_id = text_of(asset.text, asset_scratch);
-                if (asset_id.empty()) return;
-                std::string side_scratch;
-                const auto side_text = side.kind == Scalar::Kind::String
-                                           ? text_of(side.text, side_scratch)
-                                           : std::string_view{};
-                const bool buy = side_text == "BUY";
-                if (!buy && side_text != "SELL")
-                    throw std::invalid_argument("price change side must be BUY or SELL");
-                const auto level = to_level(price, size);
-                const auto sequence = to_sequence(epoch, seq);
-                delta_event(events, asset_id).changes.push_back({buy, level, sequence});
-            });
         }
 
         // Parses a member whose meaning depends on event_type, which may come
@@ -200,37 +216,45 @@ namespace polymarket::detail
             const auto wants = [&event_type, &type](std::string_view expected)
             { return event_type.kind == Scalar::Kind::Missing || type == expected; };
 
-            json_scan::object(cursor, [&](const json_scan::String &key, Cursor &value)
-            {
-                std::string scratch;
-                const auto name = text_of(key, scratch);
-                if (name == "event_type")
+            json_scan::object(
+                cursor,
+                [&](const json_scan::String &key, Cursor &value)
                 {
-                    read_once(event_type, value);
-                    if (event_type.kind != Scalar::Kind::String)
-                        throw std::invalid_argument("market event_type must be a string");
-                    type = text_of(event_type.text, type_scratch);
-                }
-                else if (name == "asset_id") read_once(asset, value);
-                else if (name == "epoch") read_once(epoch, value);
-                else if (name == "seq") read_once(seq, value);
-                else if (name == "bids" || name == "asks" || name == "price_changes")
-                {
-                    const bool bids = name == "bids";
-                    const bool changes = name == "price_changes";
-                    bool &seen = bids ? has_bids : changes ? has_changes : has_asks;
-                    if (seen) throw std::invalid_argument("market message repeats a field");
-                    seen = true;
-                    auto &error = bids ? bids_error : changes ? changes_error : asks_error;
-                    read_deferred(value, wants(changes ? "price_change" : "book"), error,
-                                  [&](Cursor &probe)
-                                  {
-                                      if (changes) read_price_changes(probe, deltas);
-                                      else read_side(probe, bids ? book.bids : book.asks, bids);
-                                  });
-                }
-                else value.skip();
-            });
+                    std::string scratch;
+                    const auto name = text_of(key, scratch);
+                    if (name == "event_type")
+                    {
+                        read_once(event_type, value);
+                        if (event_type.kind != Scalar::Kind::String)
+                            throw std::invalid_argument("market event_type must be a string");
+                        type = text_of(event_type.text, type_scratch);
+                    }
+                    else if (name == "asset_id")
+                        read_once(asset, value);
+                    else if (name == "epoch")
+                        read_once(epoch, value);
+                    else if (name == "seq")
+                        read_once(seq, value);
+                    else if (name == "bids" || name == "asks" || name == "price_changes")
+                    {
+                        const bool bids = name == "bids";
+                        const bool changes = name == "price_changes";
+                        bool &seen = bids ? has_bids : changes ? has_changes : has_asks;
+                        if (seen) throw std::invalid_argument("market message repeats a field");
+                        seen = true;
+                        auto &error = bids ? bids_error : changes ? changes_error : asks_error;
+                        read_deferred(value, wants(changes ? "price_change" : "book"), error,
+                                      [&](Cursor &probe)
+                                      {
+                                          if (changes)
+                                              read_price_changes(probe, deltas);
+                                          else
+                                              read_side(probe, bids ? book.bids : book.asks, bids);
+                                      });
+                    }
+                    else
+                        value.skip();
+                });
 
             if (type == "book")
             {
@@ -256,9 +280,11 @@ namespace polymarket::detail
                     const auto found = std::find_if(
                         events.begin(), events.end(), [&delta](const MarketBookEvent &event)
                         { return !event.snapshot && event.asset_id == delta.asset_id; });
-                    if (found == events.end()) events.push_back(std::move(delta));
-                    else found->changes.insert(found->changes.end(), delta.changes.begin(),
-                                               delta.changes.end());
+                    if (found == events.end())
+                        events.push_back(std::move(delta));
+                    else
+                        found->changes.insert(found->changes.end(), delta.changes.begin(),
+                                              delta.changes.end());
                 }
             }
             else if (others)
@@ -290,7 +316,7 @@ namespace polymarket::detail
             if (!cursor.at_end()) json_scan::fail("trailing data after market message");
             return events;
         }
-    }
+    } // namespace
 
     std::vector<MarketBookEvent> parse_market_book_events(const std::string &message)
     {
@@ -303,4 +329,4 @@ namespace polymarket::detail
         others.clear();
         return parse_frame(message, &others);
     }
-}
+} // namespace polymarket::detail

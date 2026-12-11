@@ -173,8 +173,8 @@ namespace clob_test
                    check(all.ok() && all.value().empty(),
                          "positions pager must load an empty page") &&
                    check(requests.size() == 3 &&
-                             requests[0].target == "/v2/positions?user=" + user +
-                                                       "&limit=1000&cursor=c%2B1",
+                             requests[0].target ==
+                                 "/v2/positions?user=" + user + "&limit=1000&cursor=c%2B1",
                          "positions pager must resume from the saved cursor") &&
                    check(requests[1].target ==
                                  "/v2/positions?user=" + user + "&status=REDEEMABLE&limit=1000" &&

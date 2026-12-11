@@ -27,8 +27,10 @@ namespace polymarket
         uint8_t hex_nibble(char character)
         {
             if (character >= '0' && character <= '9') return static_cast<uint8_t>(character - '0');
-            if (character >= 'a' && character <= 'f') return static_cast<uint8_t>(character - 'a' + 10);
-            if (character >= 'A' && character <= 'F') return static_cast<uint8_t>(character - 'A' + 10);
+            if (character >= 'a' && character <= 'f')
+                return static_cast<uint8_t>(character - 'a' + 10);
+            if (character >= 'A' && character <= 'F')
+                return static_cast<uint8_t>(character - 'A' + 10);
             throw std::invalid_argument("hex input contains a non-hexadecimal character");
         }
 
@@ -195,7 +197,8 @@ namespace polymarket
         return sign_order_with_salt(order, exchange_address, salt, MarketProtocol::Ctf);
     }
 
-    SignedOrder OrderSigner::sign_order_with_salt(const OrderData &order, const std::string &exchange_address,
+    SignedOrder OrderSigner::sign_order_with_salt(const OrderData &order,
+                                                  const std::string &exchange_address,
                                                   const std::string &salt, MarketProtocol protocol)
     {
         validate_order_enums(order);

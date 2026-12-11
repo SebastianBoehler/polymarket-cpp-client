@@ -60,16 +60,16 @@ namespace clob_test
                              second.value().heartbeat_id == "hb-2",
                          "each accepted heartbeat must return its new ID") &&
                    check(shape, "heartbeats must start empty and carry the previous ID") &&
-                   check(requests[0].headers.at("poly_api_key") == "test-key" &&
-                             requests[0].headers.at("poly_passphrase") == "test-pass" &&
-                             !requests[0].headers.at("poly_address").empty() &&
-                             requests[0].headers.at("poly_signature") ==
-                                 expected_signature(requests[0], "/v1/heartbeats",
-                                                    requests[0].body) &&
-                             requests[1].headers.at("poly_signature") ==
-                                 expected_signature(requests[1], "/v1/heartbeats",
-                                                    requests[1].body),
-                         "heartbeats must sign the exact body with L2 headers") &&
+                   check(
+                       requests[0].headers.at("poly_api_key") == "test-key" &&
+                           requests[0].headers.at("poly_passphrase") == "test-pass" &&
+                           !requests[0].headers.at("poly_address").empty() &&
+                           requests[0].headers.at("poly_signature") ==
+                               expected_signature(requests[0], "/v1/heartbeats",
+                                                  requests[0].body) &&
+                           requests[1].headers.at("poly_signature") ==
+                               expected_signature(requests[1], "/v1/heartbeats", requests[1].body),
+                       "heartbeats must sign the exact body with L2 headers") &&
                    check(client.order_heartbeat_id() == "hb-2",
                          "the client must keep the latest ID");
         }
@@ -185,14 +185,14 @@ namespace clob_test
             server.enqueue(record(accepted("hb-1")));
             std::atomic<int> errors{0};
             std::atomic<bool> retry_after_seen{false};
-            client.start_order_heartbeats(
-                20ms,
-                [&](const SdkError &error)
-                {
-                    retry_after_seen = error.retry_after_seconds == 1.0;
-                    ++errors;
-                    throw std::runtime_error("callback failures must be contained");
-                });
+            client.start_order_heartbeats(20ms,
+                                          [&](const SdkError &error)
+                                          {
+                                              retry_after_seen = error.retry_after_seconds == 1.0;
+                                              ++errors;
+                                              throw std::runtime_error(
+                                                  "callback failures must be contained");
+                                          });
             const bool resumed = wait_for([&] { return server.requests().size() >= 2; });
             client.stop_order_heartbeats();
             std::lock_guard lock(sent_mutex);
@@ -208,13 +208,12 @@ namespace clob_test
             std::atomic<int> errors{0};
             {
                 auto client = authenticated_client(server.url());
-                client.start_order_heartbeats(
-                    10ms,
-                    [&](const SdkError &)
-                    {
-                        ++errors;
-                        client.stop_order_heartbeats();
-                    });
+                client.start_order_heartbeats(10ms,
+                                              [&](const SdkError &)
+                                              {
+                                                  ++errors;
+                                                  client.stop_order_heartbeats();
+                                              });
                 wait_for([&] { return errors.load() > 0; });
                 std::this_thread::sleep_for(100ms);
                 if (!check(errors.load() == 1 && server.requests().size() == 1 &&

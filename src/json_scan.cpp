@@ -11,9 +11,12 @@ namespace polymarket::detail::json_scan
             {
                 const char digit = digits[index];
                 value <<= 4;
-                if (digit >= '0' && digit <= '9') value |= static_cast<unsigned>(digit - '0');
-                else if (digit >= 'a' && digit <= 'f') value |= static_cast<unsigned>(digit - 'a' + 10);
-                else value |= static_cast<unsigned>(digit - 'A' + 10);
+                if (digit >= '0' && digit <= '9')
+                    value |= static_cast<unsigned>(digit - '0');
+                else if (digit >= 'a' && digit <= 'f')
+                    value |= static_cast<unsigned>(digit - 'a' + 10);
+                else
+                    value |= static_cast<unsigned>(digit - 'A' + 10);
             }
             return value;
         }
@@ -43,7 +46,7 @@ namespace polymarket::detail::json_scan
                 output.push_back(static_cast<char>(0x80 | (code_point & 0x3F)));
             }
         }
-    }
+    } // namespace
 
     // `text` was validated by Cursor::string, so escapes are well formed.
     std::string decode(const String &text)
@@ -62,11 +65,21 @@ namespace polymarket::detail::json_scan
             const char kind = raw[++index];
             switch (kind)
             {
-            case 'b': output.push_back('\b'); break;
-            case 'f': output.push_back('\f'); break;
-            case 'n': output.push_back('\n'); break;
-            case 'r': output.push_back('\r'); break;
-            case 't': output.push_back('\t'); break;
+            case 'b':
+                output.push_back('\b');
+                break;
+            case 'f':
+                output.push_back('\f');
+                break;
+            case 'n':
+                output.push_back('\n');
+                break;
+            case 'r':
+                output.push_back('\r');
+                break;
+            case 't':
+                output.push_back('\t');
+                break;
             case 'u':
             {
                 unsigned code_point = hex_value(raw.data() + index + 1);
@@ -80,9 +93,11 @@ namespace polymarket::detail::json_scan
                 append_utf8(output, code_point);
                 break;
             }
-            default: output.push_back(kind); break; // '"', '\\', '/'
+            default:
+                output.push_back(kind);
+                break; // '"', '\\', '/'
             }
         }
         return output;
     }
-}
+} // namespace polymarket::detail::json_scan

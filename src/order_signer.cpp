@@ -81,8 +81,8 @@ namespace polymarket
 
     std::array<uint8_t, 32> keccak256(const std::string &data)
     {
-        const auto hash = ethash::keccak256(
-            reinterpret_cast<const uint8_t *>(data.data()), data.size());
+        const auto hash =
+            ethash::keccak256(reinterpret_cast<const uint8_t *>(data.data()), data.size());
         std::array<uint8_t, 32> result;
         std::memcpy(result.data(), hash.bytes, 32);
         return result;

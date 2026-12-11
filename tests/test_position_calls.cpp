@@ -91,11 +91,13 @@ namespace
         auto resolved_json = gamma_market(kCondition2, "v2", false);
         resolved_json[0]["resolutionStatus"] = "resolved";
         resolved_json[0]["umaResolutionStatus"] = "proposed"; // ignored for V2 markets
-        const auto resolved = detail::market_context_from_gamma(resolved_json, kCondition2, kContracts);
+        const auto resolved =
+            detail::market_context_from_gamma(resolved_json, kCondition2, kContracts);
         check(resolved.resolution_status == V2ResolutionStatus::Resolved, "v2 resolutionStatus");
         resolved_json[0]["resolutionStatus"] = "settled";
-        expect_throws<std::runtime_error>("unknown v2 resolutionStatus", [&]
-                                          { (void)detail::market_context_from_gamma(resolved_json, kCondition2, kContracts); });
+        expect_throws<std::runtime_error>(
+            "unknown v2 resolutionStatus", [&]
+            { (void)detail::market_context_from_gamma(resolved_json, kCondition2, kContracts); });
 
         // A bytes31 V2 id (py-sdk form) matches Gamma's id in either form and keeps Gamma's.
         const auto bytes31 = kCondition2.substr(0, 64);

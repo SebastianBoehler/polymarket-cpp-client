@@ -16,12 +16,13 @@ namespace polymarket::detail
     // request leases one idle connection and returns it when done.
     class OrderLanes
     {
-    public:
-        OrderLanes(std::size_t count, const HttpClientOptions &options, const std::string &base_url);
+      public:
+        OrderLanes(std::size_t count, const HttpClientOptions &options,
+                   const std::string &base_url);
 
         class Lease
         {
-        public:
+          public:
             Lease(OrderLanes &lanes, std::size_t index) : lanes_(lanes), index_(index) {}
             ~Lease() { lanes_.release(index_); }
             Lease(const Lease &) = delete;
@@ -29,7 +30,7 @@ namespace polymarket::detail
 
             HttpClient &client() { return *lanes_.clients_[index_]; }
 
-        private:
+          private:
             OrderLanes &lanes_;
             std::size_t index_;
         };
@@ -40,7 +41,7 @@ namespace polymarket::detail
         // Opens every connection (TCP and TLS) in parallel; returns false if any failed.
         bool warm();
 
-    private:
+      private:
         void release(std::size_t index);
 
         std::vector<std::unique_ptr<HttpClient>> clients_;
@@ -48,4 +49,4 @@ namespace polymarket::detail
         std::condition_variable idle_cv_;
         std::vector<std::size_t> idle_;
     };
-}
+} // namespace polymarket::detail

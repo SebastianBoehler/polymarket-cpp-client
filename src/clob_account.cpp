@@ -31,7 +31,11 @@ namespace polymarket
             if (filter.asset_id.empty() || !filter.market.empty()) return std::nullopt;
             return SdkError{SdkErrorCode::InvalidArgument,
                             "asset_id requires market when filtering open orders",
-                            open_orders_endpoint, 0, "", "", false};
+                            open_orders_endpoint,
+                            0,
+                            "",
+                            "",
+                            false};
         }
     }
 

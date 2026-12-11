@@ -121,7 +121,8 @@ namespace polymarket::detail
                 {
                     if (!status.is_string())
                         throw std::invalid_argument("resolutionStatus is not a string");
-                    context.resolution_status = v2_resolution_status_from_string(status.get<std::string>());
+                    context.resolution_status =
+                        v2_resolution_status_from_string(status.get<std::string>());
                 }
                 catch (const std::invalid_argument &error)
                 {

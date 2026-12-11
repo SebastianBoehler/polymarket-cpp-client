@@ -17,21 +17,21 @@ using check_support::expect_throws;
 namespace
 {
     // Live IDs: a v1 clobTokenId and the YES/NO positionIds of a v2 market.
-    const std::string kCtfToken =
+    const std::string ctf_token =
         "53135072462907880191400140706440867753044989936304433583131786753949599718775";
-    const std::string kV2Yes =
+    const std::string v2_yes =
         "476365678671567871946025567050152128434160970397380535881421965158374178816";
-    const std::string kV2No =
+    const std::string v2_no =
         "476365678671567871946025567050152128434160970397380535881421965158374178817";
 
     void protocol_helpers()
     {
         check(market_protocol_from_version("v1") == MarketProtocol::Ctf, "v1 is CTF");
         check(market_protocol_from_version("v2") == MarketProtocol::V2, "v2 is Protocol V2");
-        expect_throws<std::invalid_argument>("missing version", []
-                                             { (void)market_protocol_from_version(""); });
-        expect_throws<std::invalid_argument>("unsupported version", []
-                                             { (void)market_protocol_from_version("v3"); });
+        expect_throws<std::invalid_argument>("missing version",
+                                             [] { (void)market_protocol_from_version(""); });
+        expect_throws<std::invalid_argument>("unsupported version",
+                                             [] { (void)market_protocol_from_version("v3"); });
         check(std::string(market_protocol_version(MarketProtocol::V2)) == "v2" &&
                   std::string(market_protocol_version(MarketProtocol::Ctf)) == "v1",
               "protocol version strings");
@@ -45,14 +45,15 @@ namespace
                   v2_resolution_status_from_string("active") == V2ResolutionStatus::Active &&
                   v2_resolution_status_from_string("resolved") == V2ResolutionStatus::Resolved,
               "resolution statuses");
-        expect_throws<std::invalid_argument>("unknown resolution status", []
-                                             { (void)v2_resolution_status_from_string("proposed"); });
+        expect_throws<std::invalid_argument>(
+            "unknown resolution status",
+            [] { (void)v2_resolution_status_from_string("proposed"); });
     }
 
     void position_id_namespace()
     {
-        check(is_v2_position_id(kV2Yes) && is_v2_position_id(kV2No), "live V2 positionIds");
-        check(!is_v2_position_id(kCtfToken), "live CTF clobTokenId");
+        check(is_v2_position_id(v2_yes) && is_v2_position_id(v2_no), "live V2 positionIds");
+        check(!is_v2_position_id(ctf_token), "live CTF clobTokenId");
         // py-sdk: YES of condition 0x01 + 30 zero bytes; 1 << 40 is outside.
         check(is_v2_position_id("0x01" + std::string(60, '0') + "00"), "hex V2 position ID");
         check(!is_v2_position_id(std::to_string(1ULL << 40)), "bit 40 set");
@@ -79,18 +80,18 @@ namespace
     {
         // Both fields present: version decides. Gamma also mirrors V2 IDs into clobTokenIds.
         const auto v2 = detail::parse_gamma_market_json(
-            gamma_event(R"("version":"v2","positionIds":[")" + kV2Yes + R"(",")" + kV2No +
+            gamma_event(R"("version":"v2","positionIds":[")" + v2_yes + R"(",")" + v2_no +
                         R"("],"clobTokenIds":"[\"1\",\"2\"]","resolutionStatus":"active")"),
             "btc");
-        check(v2 && v2->protocol == MarketProtocol::V2 && v2->token_yes == kV2Yes &&
-                  v2->token_no == kV2No,
+        check(v2 && v2->protocol == MarketProtocol::V2 && v2->token_yes == v2_yes &&
+                  v2->token_no == v2_no,
               "v2 markets trade positionIds");
 
         const auto v1 = detail::parse_gamma_market_json(
-            gamma_event(R"("version":"v1","clobTokenIds":"[\")" + kCtfToken +
-                        R"(\",\"2\"]","positionIds":[")" + kV2Yes + R"(",")" + kV2No + R"("])"),
+            gamma_event(R"("version":"v1","clobTokenIds":"[\")" + ctf_token +
+                        R"(\",\"2\"]","positionIds":[")" + v2_yes + R"(",")" + v2_no + R"("])"),
             "btc");
-        check(v1 && v1->protocol == MarketProtocol::Ctf && v1->token_yes == kCtfToken &&
+        check(v1 && v1->protocol == MarketProtocol::Ctf && v1->token_yes == ctf_token &&
                   v1->token_no == "2",
               "v1 markets trade the decoded clobTokenIds");
 
@@ -107,8 +108,8 @@ namespace
             check(!detail::parse_gamma_market_json(gamma_event(fields), "btc"),
                   std::string("Gamma market must be rejected: ") + fields);
 
-        const std::string ctf_as_v2 = R"("version":"v2","positionIds":[")" + kCtfToken +
-                                      R"(",")" + kV2No + R"("])";
+        const std::string ctf_as_v2 =
+            R"("version":"v2","positionIds":[")" + ctf_token + R"(",")" + v2_no + R"("])";
         check(!detail::parse_gamma_market_json(gamma_event(ctf_as_v2), "btc"),
               "v2 positionIds outside the V2 namespace are rejected");
     }
@@ -122,9 +123,9 @@ namespace
               {"condition_id":"legacy","tokens":[{"token_id":"3","outcome":"Yes"}]},
               {"condition_id":"bad","version":"v9","tokens":[{"token_id":"4","outcome":"Yes"}]}]})");
         check(markets.size() == 3, "unsupported CLOB versions are not materialized");
-        if (markets.size() != 3)
-            return;
-        check(markets[0].protocol == MarketProtocol::V2 && markets[1].protocol == MarketProtocol::Ctf &&
+        if (markets.size() != 3) return;
+        check(markets[0].protocol == MarketProtocol::V2 &&
+                  markets[1].protocol == MarketProtocol::Ctf &&
                   markets[2].protocol == MarketProtocol::Ctf,
               "CLOB market version maps to protocol");
         check(MarketFetcher::to_market_state(markets[0]).protocol == MarketProtocol::V2,
@@ -142,7 +143,8 @@ namespace
                   contracts.order_exchange(MarketProtocol::V2, true) == contracts.exchange_v3,
               "V2 orders route to ExchangeV3 regardless of neg risk");
         check(contracts.order_exchange(MarketProtocol::Ctf, false) == contracts.standard_exchange &&
-                  contracts.order_exchange(MarketProtocol::Ctf, true) == contracts.neg_risk_exchange,
+                  contracts.order_exchange(MarketProtocol::Ctf, true) ==
+                      contracts.neg_risk_exchange,
               "CTF orders keep their exchanges");
     }
 } // namespace

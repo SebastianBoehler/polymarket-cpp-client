@@ -14,8 +14,8 @@ namespace
     using json = nlohmann::json;
     using namespace polymarket;
 
-    const std::string QUERY = "?token_id=tok&interval=1d";
-    const std::string PATH = "/v2/prices-history" + QUERY + "&limit=10000";
+    const std::string history_query = "?token_id=tok&interval=1d";
+    const std::string history_path = "/v2/prices-history" + history_query + "&limit=10000";
 
     std::string price_history_path(const std::string &token, uint64_t start, uint64_t end,
                                    const std::string &interval, const std::string &fidelity)
@@ -56,7 +56,7 @@ namespace
 
     std::vector<PriceHistoryPoint> fetch_single(const json &body, long status = 200)
     {
-        return detail::fetch_price_history_pages(QUERY, [&](const std::string &)
+        return detail::fetch_price_history_pages(history_query, [&](const std::string &)
                                                  { return response(body, status); });
     }
 
@@ -83,7 +83,7 @@ namespace
                          "/v2/"
                          "prices-history?token_id=tok&interval=1d&bucket_seconds=3600&limit=10000",
                      "relative price history query mismatch") &&
-               check(price_history_path("tok", 0, 0, "1d", "") == PATH,
+               check(price_history_path("tok", 0, 0, "1d", "") == history_path,
                      "empty fidelity must let the API choose the bucket") &&
                check(price_history_path("tok", 0, 0, "max", "10") ==
                          "/v2/"
@@ -126,7 +126,7 @@ namespace
     {
         std::vector<std::string> paths;
         const auto points = detail::fetch_price_history_pages(
-            QUERY,
+            history_query,
             [&](const std::string &path)
             {
                 paths.push_back(path);
@@ -135,8 +135,8 @@ namespace
                         page(json::array({point(100, 0.115), point(200, 0.12)}), "p+/="));
                 return response(page(json::array({point(300, 1.0)})));
             });
-        return check(paths.size() == 2 && paths[0] == PATH &&
-                         paths[1] == PATH + "&cursor=p%2B%2F%3D",
+        return check(paths.size() == 2 && paths[0] == history_path &&
+                         paths[1] == history_path + "&cursor=p%2B%2F%3D",
                      "price history must re-send the window with each cursor") &&
                check(points.size() == 3 && points[0].timestamp == 100 && points[0].price == 0.115 &&
                          points[2].timestamp == 300 && points[2].price == 1.0,
@@ -147,7 +147,7 @@ namespace
     {
         size_t calls = 0;
         const auto points =
-            detail::fetch_price_history_pages(QUERY,
+            detail::fetch_price_history_pages(history_query,
                                               [&](const std::string &)
                                               {
                                                   ++calls;
@@ -170,11 +170,12 @@ namespace
         for (std::size_t i = 0; i < malformed.size(); ++i)
             if (!fetch_single(page(json::array({point(50, 0.3), malformed[i]}))).empty())
                 return check(false, ("a malformed point must invalidate the whole page: case " +
-                                     std::to_string(i)).c_str());
+                                     std::to_string(i))
+                                        .c_str());
 
         size_t calls = 0;
         const auto later = detail::fetch_price_history_pages(
-            QUERY,
+            history_query,
             [&](const std::string &)
             {
                 if (calls++ == 0) return response(page(json::array({point(100, 0.4)}), "next"));

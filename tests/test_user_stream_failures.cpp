@@ -171,17 +171,16 @@ namespace user_stream_test
             {
                 const auto gaps_before = gaps.load();
                 server.close_clients(close_code, "Channel buffer full");
-                passed =
-                    check(wait_until([&] { return recoveries.load() == 2; }, 5s),
-                          "a buffer-full close reconnects and reports recovery") &&
-                    check(gaps.load() > gaps_before, "a buffer-full close reports a gap") &&
-                    check(server.wait_for_message_count(subscription, 2, 2s),
-                          "the reconnect replays the subscription") &&
-                    check(errors.load() == 0 && !stream.authentication_failed(),
-                          "a buffer-full close is not a rejection") &&
-                    check(server.send_to_clients(order_message) &&
-                              wait_until([&] { return orders.load() == 1; }),
-                          "events flow again after the reconnect");
+                passed = check(wait_until([&] { return recoveries.load() == 2; }, 5s),
+                               "a buffer-full close reconnects and reports recovery") &&
+                         check(gaps.load() > gaps_before, "a buffer-full close reports a gap") &&
+                         check(server.wait_for_message_count(subscription, 2, 2s),
+                               "the reconnect replays the subscription") &&
+                         check(errors.load() == 0 && !stream.authentication_failed(),
+                               "a buffer-full close is not a rejection") &&
+                         check(server.send_to_clients(order_message) &&
+                                   wait_until([&] { return orders.load() == 1; }),
+                               "events flow again after the reconnect");
             }
             stream.stop();
         }

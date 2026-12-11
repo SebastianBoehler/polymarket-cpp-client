@@ -220,27 +220,26 @@ namespace
 int main()
 {
     http_global_init();
-    const bool ok = test_public_batches() && test_authenticated_reads() && test_delete_contracts() &&
-                    test_public_current_routes() && test_scoring_and_notifications() &&
-                    test_rewards_schemas_fail_closed_atomically() &&
-                    test_signed_order_scoring_requires_server_order_ids() &&
-                    test_legacy_market_trades_requires_live_activity_api() && test_rewards_contracts() &&
-                    test_market_metadata_fields() &&
-                    test_conditional_balance_allowance_token() &&
-                    test_market_order_rejects_resting_types() &&
-                    test_market_order_depth_and_fail_closed_metadata() && test_limit_order_fail_closed_metadata() &&
-                    test_public_order_price_grid_validation() &&
-                    test_metadata_cache_avoids_repeated_round_trips() &&
-                    test_metadata_cache_coalesces_concurrent_cold_misses() &&
-                    test_metadata_cache_invalidation_refreshes_values() &&
-                    test_signer_only_l1_bootstrap_installs_credentials() &&
-                    test_credentials_validation() &&
-                    test_clob_constructors_require_non_eoa_funder() &&
-                    test_clob_warm_connection_uses_time_only() && test_order_result_schema_failures() &&
-                    test_order_post_response_contracts() && test_cancellation_response_contracts() &&
-                    test_clob_type_scalar_defaults() && test_pagination_cycle_and_page_limit_guards() &&
-                    test_protocol_v2_order_routing() && test_protocol_mismatch_fails_before_network() &&
-                    test_protocol_v2_balance_asset_type();
+    const bool ok =
+        test_public_batches() && test_authenticated_reads() && test_delete_contracts() &&
+        test_public_current_routes() && test_scoring_and_notifications() &&
+        test_rewards_schemas_fail_closed_atomically() &&
+        test_signed_order_scoring_requires_server_order_ids() &&
+        test_legacy_market_trades_requires_live_activity_api() && test_rewards_contracts() &&
+        test_market_metadata_fields() && test_conditional_balance_allowance_token() &&
+        test_market_order_rejects_resting_types() &&
+        test_market_order_depth_and_fail_closed_metadata() &&
+        test_limit_order_fail_closed_metadata() && test_public_order_price_grid_validation() &&
+        test_metadata_cache_avoids_repeated_round_trips() &&
+        test_metadata_cache_coalesces_concurrent_cold_misses() &&
+        test_metadata_cache_invalidation_refreshes_values() &&
+        test_signer_only_l1_bootstrap_installs_credentials() && test_credentials_validation() &&
+        test_clob_constructors_require_non_eoa_funder() &&
+        test_clob_warm_connection_uses_time_only() && test_order_result_schema_failures() &&
+        test_order_post_response_contracts() && test_cancellation_response_contracts() &&
+        test_clob_type_scalar_defaults() && test_pagination_cycle_and_page_limit_guards() &&
+        test_protocol_v2_order_routing() && test_protocol_mismatch_fails_before_network() &&
+        test_protocol_v2_balance_asset_type();
     http_global_cleanup();
     return ok ? 0 : 1;
 }

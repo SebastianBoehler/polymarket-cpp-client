@@ -135,11 +135,11 @@ failed relayer transaction.
 `include/polymarket/trading_approvals.hpp`): 19 approvals that cover CLOB
 trading as well as split, merge and redeem.
 
-| Token                   | Approval                            | Spenders / operators                                                                                            |
-| ----------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Token                   | Approval                            | Spenders / operators                                                                                                              |
+| ----------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | pUSD `collateral_token` | `approve(spender, 2^256 - 1)`       | standard and neg-risk exchanges, both collateral adapters, V2 router, exchange V3, perps deposit contract, Neg Risk Adapter       |
 | ConditionalTokens       | `setApprovalForAll(operator, true)` | standard and neg-risk exchanges, both collateral adapters, auto-redeem operator, binary module, neg-risk module, Neg Risk Adapter |
-| V2 `position_manager`   | `setApprovalForAll(operator, true)` | V2 router, exchange V3, auto-redeem operator                                                                    |
+| V2 `position_manager`   | `setApprovalForAll(operator, true)` | V2 router, exchange V3, auto-redeem operator                                                                                      |
 
 The official SDKs leave out the CTF Neg Risk Adapter, but the CLOB still checks
 its pUSD and ConditionalTokens approvals on orders in CTF neg-risk markets, so

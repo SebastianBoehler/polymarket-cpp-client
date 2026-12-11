@@ -79,15 +79,14 @@ namespace polymarket::detail
                                            const std::string &owner,
                                            const std::function<std::string(OrderType)> &order_type_to_string);
     // The dump() of the *_json payloads above, written directly (hot path).
-    std::string order_payload_body(const SignedOrder &order,
-                                   const std::string &owner,
-                                   const std::string &order_type,
-                                   bool post_only = false,
+    std::string order_payload_body(const SignedOrder &order, const std::string &owner,
+                                   const std::string &order_type, bool post_only = false,
                                    bool defer_exec = false);
-    std::string batch_order_payload_body(const std::vector<BatchOrderEntry> &orders,
-                                         const std::string &owner,
-                                         const std::function<std::string(OrderType)> &order_type_to_string);
-    std::string batch_order_payload_body(const BatchOrderEntry *orders, std::size_t count,
-                                         const std::string &owner,
-                                         const std::function<std::string(OrderType)> &order_type_to_string);
+    std::string
+    batch_order_payload_body(const std::vector<BatchOrderEntry> &orders, const std::string &owner,
+                             const std::function<std::string(OrderType)> &order_type_to_string);
+    std::string
+    batch_order_payload_body(const BatchOrderEntry *orders, std::size_t count,
+                             const std::string &owner,
+                             const std::function<std::string(OrderType)> &order_type_to_string);
 }

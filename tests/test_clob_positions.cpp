@@ -13,8 +13,8 @@ namespace
     using json = nlohmann::json;
     using namespace polymarket;
 
-    constexpr size_t PAGE_LIMIT = 1000;
-    const std::string FIRST_PATH = "/v2/positions?user=0xuser&limit=1000";
+    constexpr size_t page_limit = 1000;
+    const std::string first_path = "/v2/positions?user=0xuser&limit=1000";
 
     // Row shape observed from GET /v2/positions on 2026-12-12 and documented
     // by the Data API v2 Position schema.
@@ -65,7 +65,7 @@ namespace
     {
         return {{"data", std::move(items)},
                 {"pagination",
-                 {{"limit", PAGE_LIMIT},
+                 {{"limit", page_limit},
                   {"offset", 0},
                   {"has_more", next_cursor.has_value()},
                   {"next_cursor", next_cursor ? json(*next_cursor) : json(nullptr)}}}};
@@ -107,18 +107,18 @@ namespace
             {
                 paths.push_back(path);
                 json items = json::array();
-                const size_t count = paths.size() == 1 ? PAGE_LIMIT : 1;
+                const size_t count = paths.size() == 1 ? page_limit : 1;
                 for (size_t i = 0; i < count; ++i)
-                    items.push_back(position_item(i + (count == 1 ? PAGE_LIMIT : 0)));
-                return response(paths.size() == 1 ? page(std::move(items), "c+/=")
-                                                  : page(std::move(items)));
+                    items.push_back(position_item(i + (count == 1 ? page_limit : 0)));
+                if (paths.size() == 1) return response(page(std::move(items), "c+/="));
+                return response(page(std::move(items)));
             });
 
         const std::string first = "/v2/positions?user=0xabc%2B%2F%3D&limit=1000";
         return check(paths.size() == 2, "positions must stop on a null next_cursor") &&
                check(paths[0] == first && paths[1] == first + "&cursor=c%2B%2F%3D",
                      "positions cursor query mismatch") &&
-               check(positions.size() == PAGE_LIMIT + 1 && positions.back().asset == "token-1000",
+               check(positions.size() == page_limit + 1 && positions.back().asset == "token-1000",
                      "positions pages must be combined") &&
                check(positions[0].proxy_wallet == "0x1111111111111111111111111111111111111111" &&
                          positions[0].size == 12.5 && positions[0].avg_price == 0.4 &&
@@ -151,7 +151,7 @@ namespace
         (void)detail::fetch_position_pages("0xuser", detail::PositionFilter::mergeable, fetch);
         return check(all.empty() && paths.size() == 3,
                      "an empty last page must end each listing after one request") &&
-               check(paths[0] == FIRST_PATH,
+               check(paths[0] == first_path,
                      "unfiltered positions must use the API default status") &&
                check(paths[1] == "/v2/positions?user=0xuser&status=REDEEMABLE&limit=1000",
                      "redeemable positions must use status=REDEEMABLE") &&
@@ -166,10 +166,10 @@ namespace
             "0xuser", detail::PositionFilter::all,
             [&](const std::string &)
             {
-            if (call++ == 0) return response(page(json::array({position_item(0)}), "next"));
-            auto malformed = position_item(1);
-            malformed["icon"] = json::object();
-            return response(page(json::array({std::move(malformed)})));
+                if (call++ == 0) return response(page(json::array({position_item(0)}), "next"));
+                auto malformed = position_item(1);
+                malformed["icon"] = json::object();
+                return response(page(json::array({std::move(malformed)})));
             });
         return check(call == 2 && positions.empty(),
                      "a malformed later positions page must invalidate the whole result");
@@ -191,22 +191,11 @@ namespace
 
     bool test_required_fields_and_strict_types()
     {
-        const std::vector<const char *> fields{"proxy_wallet",
-                                               "token_id",
-                                               "condition_id",
-                                               "current_size",
-                                               "avg_price",
-                                               "entry_cost_usdc",
-                                               "current_value",
-                                               "unrealized_pnl",
-                                               "percent_pnl",
-                                               "total_size",
-                                               "realized_pnl",
-                                               "percent_realized_pnl",
-                                               "current_price",
-                                               "redeemable",
-                                               "mergeable",
-                                               "negative_risk"};
+        const std::vector<const char *> fields{
+            "proxy_wallet",  "token_id",        "condition_id",  "current_size",
+            "avg_price",     "entry_cost_usdc", "current_value", "unrealized_pnl",
+            "percent_pnl",   "total_size",      "realized_pnl",  "percent_realized_pnl",
+            "current_price", "redeemable",      "mergeable",     "negative_risk"};
         for (const auto *field : fields)
         {
             auto malformed = position_item(0);
@@ -251,7 +240,7 @@ namespace
         auto missing_pagination = page(json::array({position_item(0)}));
         missing_pagination.erase("pagination");
         json oversized = json::array();
-        for (size_t i = 0; i <= PAGE_LIMIT; ++i)
+        for (size_t i = 0; i <= page_limit; ++i)
             oversized.push_back(position_item(i));
         const json retired = {{"error", "Data API v1 has been retired"},
                               {"migration", "https://data-api.polymarket.com/v2/"}};

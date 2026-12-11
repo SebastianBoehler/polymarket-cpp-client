@@ -29,7 +29,8 @@ namespace
         return epoch.empty() ? "" : R"(,"epoch":")" + epoch + R"(","seq":)" + std::to_string(seq);
     }
 
-    detail::MarketBookEvent book(const std::string &epoch = "", int seq = 0, const char *ask = "0.50")
+    detail::MarketBookEvent book(const std::string &epoch = "", int seq = 0,
+                                 const char *ask = "0.50")
     {
         return detail::parse_market_book_events(
                    R"({"event_type":"book","asset_id":"yes","bids":[{"price":"0.40","size":"5"}],"asks":[{"price":")" +
@@ -47,13 +48,13 @@ namespace
             changes += R"({"asset_id":"yes","side":"SELL","size":"1","price":"0.)" +
                        std::to_string(300 + seq) + "\"" + sequence_fields(epoch, seq) + "}";
         }
-        const auto events = detail::parse_market_book_events(
-            R"({"price_changes":[)" + changes + R"(],"event_type":"price_change"})");
+        const auto events = detail::parse_market_book_events(R"({"price_changes":[)" + changes +
+                                                             R"(],"event_type":"price_change"})");
         return events.empty() ? detail::MarketBookEvent{"yes"} : events.front();
     }
 
     using Status = detail::StreamApply;
-}
+} // namespace
 
 int main()
 {
@@ -78,11 +79,13 @@ int main()
     check(books.count("yes") == 0 && cursors.count("yes") == 0, "resync drops the book and cursor");
     check(apply(delta("E", {16})) == Status::Ignored, "deltas are dropped until the next book");
 
-    check(apply(book("E", 20)) == Status::Applied && asks() == 1, "sequenced snapshot resets the book");
+    check(apply(book("E", 20)) == Status::Applied && asks() == 1,
+          "sequenced snapshot resets the book");
     check(apply(book("E", 15, "0.60")) == Status::Ignored && books["yes"].asks[0].price == 0.50,
           "older snapshot of the same epoch is ignored");
     check(apply(book("E", 20, "0.55")) == Status::Applied, "same-seq snapshot replaces the book");
-    check(apply(delta("E", {21, 23})) == Status::Resync, "gap inside one message requests a resync");
+    check(apply(delta("E", {21, 23})) == Status::Resync,
+          "gap inside one message requests a resync");
 
     check(apply(book("E", 30)) == Status::Applied, "snapshot after resync");
     check(apply(book("F", 1)) == Status::Applied, "new epoch snapshot replaces the cursor");

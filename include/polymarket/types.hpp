@@ -106,7 +106,8 @@ namespace polymarket
         std::string market_slug;
         std::vector<Token> tokens;
         bool neg_risk{false};
-        MarketProtocol protocol{MarketProtocol::Ctf}; // CLOB `version`; tokens are V2 position IDs for V2
+        MarketProtocol protocol{
+            MarketProtocol::Ctf}; // CLOB `version`; tokens are V2 position IDs for V2
         bool active{false};
         bool closed{false};
         double minimum_order_size{0.0};
@@ -225,9 +226,11 @@ namespace polymarket
         LiveMarketState() = default;
 
         explicit LiveMarketState(const MarketState &m)
-            : slug(m.slug), title(m.title), symbol(m.symbol), condition_id(m.condition_id), token_yes(m.token_yes), token_no(m.token_no), protocol(m.protocol),
-              minimum_order_size(m.minimum_order_size), minimum_tick_size(m.minimum_tick_size), end_time_ms(m.end_time_ms),
-              neg_risk(m.neg_risk), fees_enabled(m.fees_enabled), fee_rate(m.fee_rate), fee_exponent(m.fee_exponent)
+            : slug(m.slug), title(m.title), symbol(m.symbol), condition_id(m.condition_id),
+              token_yes(m.token_yes), token_no(m.token_no), protocol(m.protocol),
+              minimum_order_size(m.minimum_order_size), minimum_tick_size(m.minimum_tick_size),
+              end_time_ms(m.end_time_ms), neg_risk(m.neg_risk), fees_enabled(m.fees_enabled),
+              fee_rate(m.fee_rate), fee_exponent(m.fee_exponent)
         {
             best_ask_yes.store(m.best_ask_yes);
             best_ask_no.store(m.best_ask_no);

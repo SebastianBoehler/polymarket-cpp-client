@@ -268,8 +268,8 @@ int main()
     // The direct writer must produce dump()'s exact bytes: the L2 signature
     // covers the body, and the server sees the same canonical order.
     std::mt19937 random(424242);
-    const std::string alphabet = std::string("az09\"\\/\b\f\n\r\t\x01\x1f\x7f ") +
-                                 "\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80";
+    const std::string alphabet =
+        std::string("az09\"\\/\b\f\n\r\t\x01\x1f\x7f ") + "\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80";
     const auto random_text = [&](std::size_t limit)
     {
         std::string text;
@@ -277,10 +277,14 @@ int main()
         for (std::size_t index = 0; index < size; ++index)
         {
             const auto pick = random() % 21;
-            if (pick < 16) text.push_back(alphabet[pick]);
-            else if (pick == 16) text += "\xC3\xA9";
-            else if (pick == 17) text += "\xE2\x82\xAC";
-            else text += "\xF0\x9F\x98\x80";
+            if (pick < 16)
+                text.push_back(alphabet[pick]);
+            else if (pick == 16)
+                text += "\xC3\xA9";
+            else if (pick == 17)
+                text += "\xE2\x82\xAC";
+            else
+                text += "\xF0\x9F\x98\x80";
         }
         return text;
     };
@@ -299,18 +303,20 @@ int main()
         const auto type = random_text(4);
         const bool post_only = random() % 2;
         const bool defer_exec = random() % 2;
-        if (!expect_equal("direct payload matches dump()",
-                          detail::order_payload_body(order, owner, type, post_only, defer_exec),
-                          detail::order_payload_json(order, owner, type, post_only, defer_exec).dump()))
+        if (!expect_equal(
+                "direct payload matches dump()",
+                detail::order_payload_body(order, owner, type, post_only, defer_exec),
+                detail::order_payload_json(order, owner, type, post_only, defer_exec).dump()))
         {
             return 1;
         }
         if (random_batch.size() < 15) random_batch.push_back({order, OrderType::GTD});
     }
     const auto type_name = [](OrderType type) { return type == OrderType::GTD ? "GTD" : "GTC"; };
-    if (!expect_equal("direct batch payload matches dump()",
-                      detail::batch_order_payload_body(random_batch, "owner-key", type_name),
-                      detail::batch_order_payload_json(random_batch, "owner-key", type_name).dump()))
+    if (!expect_equal(
+            "direct batch payload matches dump()",
+            detail::batch_order_payload_body(random_batch, "owner-key", type_name),
+            detail::batch_order_payload_json(random_batch, "owner-key", type_name).dump()))
     {
         return 1;
     }

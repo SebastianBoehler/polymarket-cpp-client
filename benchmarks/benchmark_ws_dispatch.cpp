@@ -45,7 +45,8 @@ namespace
 
     std::string frame(uint64_t sent_ns)
     {
-        std::string message = R"({"t":)" + std::to_string(sent_ns) + R"(,"event_type":"price_change","pad":")";
+        std::string message =
+            R"({"t":)" + std::to_string(sent_ns) + R"(,"event_type":"price_change","pad":")";
         message.append(400, 'x');
         return message + "\"}";
     }
@@ -54,9 +55,15 @@ namespace
     {
         std::sort(latencies.begin(), latencies.end());
         const auto at = [&](double quantile)
-        { return latencies.empty() ? 0.0 : latencies[static_cast<std::size_t>(quantile * (latencies.size() - 1))] / 1000.0; };
+        {
+            return latencies.empty()
+                       ? 0.0
+                       : latencies[static_cast<std::size_t>(quantile * (latencies.size() - 1))] /
+                             1000.0;
+        };
         std::cout << "benchmark=ws_dispatch mode=" << name << " messages=" << latencies.size()
-                  << " p50_us=" << at(0.5) << " p90_us=" << at(0.9) << " p99_us=" << at(0.99) << "\n";
+                  << " p50_us=" << at(0.5) << " p90_us=" << at(0.9) << " p99_us=" << at(0.99)
+                  << "\n";
     }
 
     void drive(websocket_test::LocalWebSocketServer &server, Recorder &recorder, int messages,
@@ -85,8 +92,12 @@ namespace
         Recorder recorder;
         ix::WebSocket socket;
         socket.setUrl(server.url());
-        socket.setOnMessageCallback([&](const ix::WebSocketMessagePtr &message)
-                                    { if (message->type == ix::WebSocketMessageType::Message) recorder.record(message->str); });
+        socket.setOnMessageCallback(
+            [&](const ix::WebSocketMessagePtr &message)
+            {
+                if (message->type == ix::WebSocketMessageType::Message)
+                    recorder.record(message->str);
+            });
         socket.start();
         drive(server, recorder, messages, gap);
         socket.stop();
@@ -110,7 +121,7 @@ namespace
         }
         report(inline_dispatch ? "client_inline" : "client_queued", recorder.latencies);
     }
-}
+} // namespace
 
 int main(int argc, char **argv)
 {

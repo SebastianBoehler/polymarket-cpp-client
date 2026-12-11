@@ -24,7 +24,7 @@ namespace polymarket::detail
 {
     class OrderLanes;
     class OrderHeartbeats;
-}
+} // namespace polymarket::detail
 
 namespace polymarket
 {
@@ -557,7 +557,8 @@ namespace polymarket
         // connection, or the shared connection when none are reserved.
         HttpResponse order_request(const char *method, const std::string &path,
                                    const std::string &body);
-        std::vector<OrderResponse> post_order_batch(const BatchOrderEntry *orders, std::size_t count);
+        std::vector<OrderResponse> post_order_batch(const BatchOrderEntry *orders,
+                                                    std::size_t count);
         void refresh_order_lanes();
 
         std::string order_type_to_string(OrderType type);

@@ -25,9 +25,9 @@ namespace clob_test
     using namespace polymarket;
 
     // Live Gamma IDs: a CTF (v1) clobTokenId and a Protocol V2 (v2) positionId.
-    inline const std::string kCtfTokenId =
+    inline const std::string ctf_token_id =
         "53135072462907880191400140706440867753044989936304433583131786753949599718775";
-    inline const std::string kV2PositionId =
+    inline const std::string v2_position_id =
         "476365678671567871946025567050152128434160970397380535881421965158374178816";
     struct Request
     {

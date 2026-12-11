@@ -21,13 +21,13 @@ namespace polymarket::detail
         bool is_channel_buffer_full(const std::string &reason)
         {
             constexpr std::string_view marker = "buffer full";
-            const auto found = std::search(
-                reason.begin(), reason.end(), marker.begin(), marker.end(),
-                [](char left, char right)
-                {
-                    return std::tolower(static_cast<unsigned char>(left)) ==
-                           std::tolower(static_cast<unsigned char>(right));
-                });
+            const auto found =
+                std::search(reason.begin(), reason.end(), marker.begin(), marker.end(),
+                            [](char left, char right)
+                            {
+                                return std::tolower(static_cast<unsigned char>(left)) ==
+                                       std::tolower(static_cast<unsigned char>(right));
+                            });
             return found != reason.end();
         }
     }

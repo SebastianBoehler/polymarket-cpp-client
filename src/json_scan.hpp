@@ -23,21 +23,28 @@ namespace polymarket::detail::json_scan
 
     // Length of the well-formed UTF-8 sequence at `text` (lead byte >= 0x80),
     // following Unicode Table 3-7.
-    inline std::size_t utf8_sequence_length(const unsigned char *text,
-                                            const unsigned char *end)
+    inline std::size_t utf8_sequence_length(const unsigned char *text, const unsigned char *end)
     {
         const unsigned char lead = *text;
         std::size_t length = 0;
         unsigned char low = 0x80;
         unsigned char high = 0xBF;
-        if (lead >= 0xC2 && lead <= 0xDF) length = 2;
-        else if (lead == 0xE0) length = 3, low = 0xA0;
-        else if ((lead >= 0xE1 && lead <= 0xEC) || lead == 0xEE || lead == 0xEF) length = 3;
-        else if (lead == 0xED) length = 3, high = 0x9F;
-        else if (lead == 0xF0) length = 4, low = 0x90;
-        else if (lead >= 0xF1 && lead <= 0xF3) length = 4;
-        else if (lead == 0xF4) length = 4, high = 0x8F;
-        else fail("invalid UTF-8");
+        if (lead >= 0xC2 && lead <= 0xDF)
+            length = 2;
+        else if (lead == 0xE0)
+            length = 3, low = 0xA0;
+        else if ((lead >= 0xE1 && lead <= 0xEC) || lead == 0xEE || lead == 0xEF)
+            length = 3;
+        else if (lead == 0xED)
+            length = 3, high = 0x9F;
+        else if (lead == 0xF0)
+            length = 4, low = 0x90;
+        else if (lead >= 0xF1 && lead <= 0xF3)
+            length = 4;
+        else if (lead == 0xF4)
+            length = 4, high = 0x8F;
+        else
+            fail("invalid UTF-8");
         if (static_cast<std::size_t>(end - text) < length) fail("truncated UTF-8");
         if (text[1] < low || text[1] > high) fail("invalid UTF-8");
         for (std::size_t index = 2; index < length; ++index)
@@ -65,7 +72,7 @@ namespace polymarket::detail::json_scan
 
     class Cursor
     {
-    public:
+      public:
         Cursor(const char *begin, const char *end)
             : at_(reinterpret_cast<const unsigned char *>(begin)),
               end_(reinterpret_cast<const unsigned char *>(end))
@@ -136,9 +143,12 @@ namespace polymarket::detail::json_scan
             const auto *start = at_;
             if (at_ != end_ && *at_ == '-') ++at_;
             if (at_ == end_) fail("invalid number");
-            if (*at_ == '0') ++at_;
-            else if (*at_ >= '1' && *at_ <= '9') digits();
-            else fail("invalid number");
+            if (*at_ == '0')
+                ++at_;
+            else if (*at_ >= '1' && *at_ <= '9')
+                digits();
+            else
+                fail("invalid number");
             if (at_ != end_ && *at_ == '.')
             {
                 ++at_;
@@ -195,7 +205,7 @@ namespace polymarket::detail::json_scan
 
         bool at_end() { return peek() == '\0' && at_ == end_; }
 
-    private:
+      private:
         static constexpr int max_depth = 256;
 
         // Skips printable ASCII without '"' or '\\' a word at a time.
@@ -210,10 +220,10 @@ namespace polymarket::detail::json_scan
                 const uint64_t quote = word ^ (ones * '"');
                 const uint64_t backslash = word ^ (ones * '\\');
                 // Exact "any byte" tests: < 0x20, == '"', == '\\', >= 0x80.
-                const uint64_t special = (((word - ones * 0x20) & ~word) |
-                                          ((quote - ones) & ~quote) |
-                                          ((backslash - ones) & ~backslash) | word) &
-                                         highs;
+                const uint64_t special =
+                    (((word - ones * 0x20) & ~word) | ((quote - ones) & ~quote) |
+                     ((backslash - ones) & ~backslash) | word) &
+                    highs;
                 if (special != 0)
                 {
                     // Borrows only reach later bytes, so the lowest flagged
@@ -229,7 +239,8 @@ namespace polymarket::detail::json_scan
         bool digits()
         {
             const auto *start = at_;
-            while (at_ != end_ && *at_ >= '0' && *at_ <= '9') ++at_;
+            while (at_ != end_ && *at_ >= '0' && *at_ <= '9')
+                ++at_;
             return at_ != start;
         }
 
@@ -249,10 +260,14 @@ namespace polymarket::detail::json_scan
             {
                 const unsigned char digit = *at_;
                 value <<= 4;
-                if (digit >= '0' && digit <= '9') value |= digit - '0';
-                else if (digit >= 'a' && digit <= 'f') value |= digit - 'a' + 10;
-                else if (digit >= 'A' && digit <= 'F') value |= digit - 'A' + 10;
-                else fail("invalid unicode escape");
+                if (digit >= '0' && digit <= '9')
+                    value |= digit - '0';
+                else if (digit >= 'a' && digit <= 'f')
+                    value |= digit - 'a' + 10;
+                else if (digit >= 'A' && digit <= 'F')
+                    value |= digit - 'A' + 10;
+                else
+                    fail("invalid unicode escape");
             }
             return value;
         }
@@ -264,7 +279,14 @@ namespace polymarket::detail::json_scan
             if (at_ == end_) fail("unterminated escape");
             switch (*at_++)
             {
-            case '"': case '\\': case '/': case 'b': case 'f': case 'n': case 'r': case 't':
+            case '"':
+            case '\\':
+            case '/':
+            case 'b':
+            case 'f':
+            case 'n':
+            case 'r':
+            case 't':
                 return;
             case 'u':
                 break;
@@ -285,8 +307,7 @@ namespace polymarket::detail::json_scan
     };
 
     // Calls member(key, cursor) for each member; member must consume the value.
-    template <typename Member>
-    void object(Cursor &cursor, Member &&member)
+    template <typename Member> void object(Cursor &cursor, Member &&member)
     {
         cursor.expect('{');
         if (cursor.consume('}')) return;
@@ -300,8 +321,7 @@ namespace polymarket::detail::json_scan
     }
 
     // Calls element(cursor) for each element; element must consume the value.
-    template <typename Element>
-    void array(Cursor &cursor, Element &&element)
+    template <typename Element> void array(Cursor &cursor, Element &&element)
     {
         cursor.expect('[');
         if (cursor.consume(']')) return;
@@ -311,4 +331,4 @@ namespace polymarket::detail::json_scan
         } while (cursor.consume(','));
         cursor.expect(']');
     }
-}
+} // namespace polymarket::detail::json_scan

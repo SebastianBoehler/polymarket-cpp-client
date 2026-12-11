@@ -4,7 +4,7 @@ namespace clob_test
 {
     namespace
     {
-        constexpr const char *kTestPrivateKey =
+        constexpr const char *test_private_key =
             "0x0000000000000000000000000000000000000000000000000000000000000001";
 
         // Re-signs the exact order fields with an explicit exchange and protocol;
@@ -12,7 +12,7 @@ namespace clob_test
         std::string resign(const SignedOrder &order, const std::string &exchange,
                            MarketProtocol protocol)
         {
-            OrderSigner signer(kTestPrivateKey, 137);
+            OrderSigner signer(test_private_key, 137);
             OrderData data;
             data.maker = order.maker;
             data.signer = order.signer;
@@ -33,7 +33,7 @@ namespace clob_test
         {
             return error.code == SdkErrorCode::InvalidArgument;
         }
-    }
+    } // namespace
 
     bool test_protocol_v2_order_routing()
     {
@@ -42,7 +42,7 @@ namespace clob_test
         const auto exchange_v3 = client.get_exchange_v3_address();
 
         CreateOrderParams v2_limit;
-        v2_limit.token_id = kV2PositionId;
+        v2_limit.token_id = v2_position_id;
         v2_limit.price = 0.5;
         v2_limit.size = 10.0;
         v2_limit.side = OrderSide::BUY;
@@ -50,7 +50,7 @@ namespace clob_test
         const auto inferred = client.create_order_result(v2_limit);
 
         CreateMarketOrderParams v2_market;
-        v2_market.token_id = kV2PositionId;
+        v2_market.token_id = v2_position_id;
         v2_market.amount = 5.0;
         v2_market.side = OrderSide::SELL;
         v2_market.price = 0.4;
@@ -59,7 +59,7 @@ namespace clob_test
         const auto market = client.create_market_order_result(v2_market, OrderType::FOK);
 
         CreateOrderParams ctf_limit;
-        ctf_limit.token_id = kCtfTokenId;
+        ctf_limit.token_id = ctf_token_id;
         ctf_limit.price = 0.5;
         ctf_limit.size = 10.0;
         ctf_limit.protocol = MarketProtocol::Ctf;
@@ -68,8 +68,7 @@ namespace clob_test
         const auto ctf = client.create_order_result(ctf_limit);
         const auto requests = server.requests();
 
-        if (!check(inferred && market && ctf, "V2 and CTF orders must sign"))
-            return false;
+        if (!check(inferred && market && ctf, "V2 and CTF orders must sign")) return false;
         return check(inferred.value().signature ==
                              resign(inferred.value(), exchange_v3, MarketProtocol::V2) &&
                          inferred.value().signature !=
@@ -78,14 +77,14 @@ namespace clob_test
                check(market.value().order.signature ==
                          resign(market.value().order, exchange_v3, MarketProtocol::V2),
                      "V2 market orders must ignore neg_risk and sign for ExchangeV3") &&
-               check(ctf.value().signature ==
-                         resign(ctf.value(), client.get_neg_risk_exchange_address(),
-                                MarketProtocol::Ctf),
+               check(ctf.value().signature == resign(ctf.value(),
+                                                     client.get_neg_risk_exchange_address(),
+                                                     MarketProtocol::Ctf),
                      "CTF neg-risk orders keep the Neg Risk CTF Exchange and domain version 2") &&
                check(requests.size() == 3 &&
-                         requests[0].target == "/tick-size?token_id=" + kV2PositionId &&
-                         requests[1].target == "/tick-size?token_id=" + kCtfTokenId &&
-                         requests[2].target == "/neg-risk?token_id=" + kCtfTokenId,
+                         requests[0].target == "/tick-size?token_id=" + v2_position_id &&
+                         requests[1].target == "/tick-size?token_id=" + ctf_token_id &&
+                         requests[2].target == "/neg-risk?token_id=" + ctf_token_id,
                      "V2 orders must skip the neg-risk lookup");
     }
 
@@ -95,14 +94,14 @@ namespace clob_test
         auto client = authenticated_client(server.url());
 
         CreateOrderParams v2_on_ctf;
-        v2_on_ctf.token_id = kCtfTokenId;
+        v2_on_ctf.token_id = ctf_token_id;
         v2_on_ctf.price = 0.5;
         v2_on_ctf.size = 10.0;
         v2_on_ctf.protocol = MarketProtocol::V2;
         const auto limit_mismatch = client.create_order_result(v2_on_ctf);
 
         CreateMarketOrderParams ctf_on_v2;
-        ctf_on_v2.token_id = kV2PositionId;
+        ctf_on_v2.token_id = v2_position_id;
         ctf_on_v2.amount = 5.0;
         ctf_on_v2.price = 0.5;
         ctf_on_v2.protocol = MarketProtocol::Ctf;
@@ -129,18 +128,21 @@ namespace clob_test
         LocalServer server;
         auto client = authenticated_client(server.url());
         const std::string asset_type = conditional_asset_type(MarketProtocol::V2);
-        server.enqueue(R"({"balance":"7","allowances":{"0xe3333700cA9d93003F00f0F71f8515005F6c00Aa":"0"}})");
-        const auto balance = client.get_balance_allowance(asset_type, kV2PositionId);
+        server.enqueue(
+            R"({"balance":"7","allowances":{"0xe3333700cA9d93003F00f0F71f8515005F6c00Aa":"0"}})");
+        const auto balance = client.get_balance_allowance(asset_type, v2_position_id);
         server.enqueue("OK");
-        const bool updated = client.update_balance_allowance(asset_type, kV2PositionId);
+        const bool updated = client.update_balance_allowance(asset_type, v2_position_id);
         const auto requests = server.requests();
         return check(balance && balance->balance == "7" && updated,
                      "V2 balance methods parse responses") &&
                check(requests.size() == 2 &&
                          requests[0].target == "/balance-allowance?asset_type=CONDITIONAL-V2"
-                                               "&signature_type=0&token_id=" + kV2PositionId &&
+                                               "&signature_type=0&token_id=" +
+                                                   v2_position_id &&
                          requests[1].target == "/balance-allowance/update?asset_type=CONDITIONAL-V2"
-                                               "&signature_type=0&token_id=" + kV2PositionId,
+                                               "&signature_type=0&token_id=" +
+                                                   v2_position_id,
                      "V2 positions must query asset_type=CONDITIONAL-V2");
     }
-}
+} // namespace clob_test

@@ -64,17 +64,15 @@ namespace polymarket::detail
     {
         StreamBookTop book_top(const Orderbook &book)
         {
-            return book.asks.empty() ? StreamBookTop{}
-                                     : StreamBookTop{book.asks.front().price,
-                                                     book.asks.front().size};
+            return book.asks.empty()
+                       ? StreamBookTop{}
+                       : StreamBookTop{book.asks.front().price, book.asks.front().size};
         }
-    }
+    } // namespace
 
-    StreamApplyResult apply_stream_book_event(
-        std::unordered_map<std::string, Orderbook> &books,
-        StreamCursors &cursors,
-        const MarketBookEvent &event,
-        uint64_t received_ns)
+    StreamApplyResult apply_stream_book_event(std::unordered_map<std::string, Orderbook> &books,
+                                              StreamCursors &cursors, const MarketBookEvent &event,
+                                              uint64_t received_ns)
     {
         auto cursor = cursors.find(event.asset_id);
         if (event.snapshot)
@@ -85,8 +83,10 @@ namespace polymarket::detail
                 return {}; // older snapshot of the same publisher
             auto &book = books[event.asset_id];
             apply_market_book_event(book, event, received_ns);
-            if (cursor == cursors.end()) cursors.emplace(event.asset_id, incoming);
-            else cursor->second = incoming;
+            if (cursor == cursors.end())
+                cursors.emplace(event.asset_id, incoming);
+            else
+                cursor->second = incoming;
             return {StreamApply::Applied, book_top(book)};
         }
         if (cursor == cursors.end()) return {};
@@ -99,12 +99,18 @@ namespace polymarket::detail
         {
             const auto &sequence = change.sequence;
             bool gap = false;
-            if (!sequence.sequenced) gap = position.sequenced;
-            else if (!position.sequenced) position = sequence; // first update after an unsequenced snapshot
-            else if (sequence.epoch != position.epoch) gap = true;
-            else if (sequence.seq <= position.seq) continue; // duplicate
-            else if (sequence.seq != position.seq + 1) gap = true;
-            else position.seq = sequence.seq;
+            if (!sequence.sequenced)
+                gap = position.sequenced;
+            else if (!position.sequenced)
+                position = sequence; // first update after an unsequenced snapshot
+            else if (sequence.epoch != position.epoch)
+                gap = true;
+            else if (sequence.seq <= position.seq)
+                continue; // duplicate
+            else if (sequence.seq != position.seq + 1)
+                gap = true;
+            else
+                position.seq = sequence.seq;
             if (gap)
             {
                 books.erase(found);
@@ -119,9 +125,8 @@ namespace polymarket::detail
         return {StreamApply::Applied, book_top(book)};
     }
 
-    void invalidate_stream_books(
-        std::unordered_map<std::string, Orderbook> &books,
-        StreamCursors &cursors)
+    void invalidate_stream_books(std::unordered_map<std::string, Orderbook> &books,
+                                 StreamCursors &cursors)
     {
         books.clear();
         cursors.clear();

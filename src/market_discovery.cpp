@@ -29,8 +29,7 @@ namespace polymarket
 
         bool is_decimal_id(const json &value)
         {
-            if (!value.is_string())
-                return false;
+            if (!value.is_string()) return false;
             const auto &text = value.get_ref<const std::string &>();
             return !text.empty() && std::all_of(text.begin(), text.end(), [](unsigned char ch)
                                                 { return std::isdigit(ch) != 0; });
@@ -42,8 +41,7 @@ namespace polymarket
         // or unsupported versions and for missing or non-decimal IDs.
         std::optional<std::pair<MarketProtocol, json>> outcome_trading_ids(const json &market)
         {
-            if (!market.contains("version") || !market["version"].is_string())
-                return std::nullopt;
+            if (!market.contains("version") || !market["version"].is_string()) return std::nullopt;
             MarketProtocol protocol;
             try
             {
@@ -54,11 +52,9 @@ namespace polymarket
                 return std::nullopt;
             }
             const char *field = protocol == MarketProtocol::V2 ? "positionIds" : "clobTokenIds";
-            if (!market.contains(field))
-                return std::nullopt;
+            if (!market.contains(field)) return std::nullopt;
             auto ids = json_array_field(market[field]);
-            if (!ids.is_array())
-                return std::nullopt;
+            if (!ids.is_array()) return std::nullopt;
             for (const auto &id : ids)
             {
                 if (!is_decimal_id(id) ||

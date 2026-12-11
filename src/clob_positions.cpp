@@ -51,7 +51,8 @@ namespace polymarket
     }
 
     Paginator<ClobClient::Position>
-    ClobClient::redeemable_positions_pager(const std::string &user_address, const PageRequest &resume)
+    ClobClient::redeemable_positions_pager(const std::string &user_address,
+                                           const PageRequest &resume)
     {
         return detail::position_paginator(
             position_address(*this, user_address), detail::PositionFilter::redeemable,
@@ -60,7 +61,8 @@ namespace polymarket
     }
 
     Paginator<ClobClient::Position>
-    ClobClient::mergeable_positions_pager(const std::string &user_address, const PageRequest &resume)
+    ClobClient::mergeable_positions_pager(const std::string &user_address,
+                                          const PageRequest &resume)
     {
         return detail::position_paginator(
             position_address(*this, user_address), detail::PositionFilter::mergeable,

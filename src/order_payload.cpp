@@ -43,13 +43,27 @@ namespace polymarket::detail
                 ++bytes;
                 switch (character)
                 {
-                case '"': output += "\\\""; break;
-                case '\\': output += "\\\\"; break;
-                case '\b': output += "\\b"; break;
-                case '\f': output += "\\f"; break;
-                case '\n': output += "\\n"; break;
-                case '\r': output += "\\r"; break;
-                case '\t': output += "\\t"; break;
+                case '"':
+                    output += "\\\"";
+                    break;
+                case '\\':
+                    output += "\\\\";
+                    break;
+                case '\b':
+                    output += "\\b";
+                    break;
+                case '\f':
+                    output += "\\f";
+                    break;
+                case '\n':
+                    output += "\\n";
+                    break;
+                case '\r':
+                    output += "\\r";
+                    break;
+                case '\t':
+                    output += "\\t";
+                    break;
                 default:
                     if (character < 0x20)
                     {
@@ -66,8 +80,7 @@ namespace polymarket::detail
             output.push_back('"');
         }
 
-        template <typename Integer>
-        void append_integer(std::string &output, Integer value)
+        template <typename Integer> void append_integer(std::string &output, Integer value)
         {
             char digits[24];
             const auto result = std::to_chars(digits, digits + sizeof(digits), value);
@@ -82,16 +95,14 @@ namespace polymarket::detail
             append_json_string(output, value);
         }
 
-        void append_order_payload(std::string &output,
-                                  const SignedOrder &order,
-                                  const std::string &owner,
-                                  const std::string &order_type,
-                                  bool post_only,
-                                  bool defer_exec)
+        void append_order_payload(std::string &output, const SignedOrder &order,
+                                  const std::string &owner, const std::string &order_type,
+                                  bool post_only, bool defer_exec)
         {
             // Same salt conversion as signed_order_json.
             const long long salt = std::stoll(order.salt);
-            output += defer_exec ? R"({"deferExec":true,"order":{)" : R"({"deferExec":false,"order":{)";
+            output +=
+                defer_exec ? R"({"deferExec":true,"order":{)" : R"({"deferExec":false,"order":{)";
             append_member(output, "builder", order.builder);
             output.push_back(',');
             append_member(output, "expiration", order.expiration);
@@ -121,13 +132,10 @@ namespace polymarket::detail
             append_member(output, "owner", owner);
             output += post_only ? R"(,"postOnly":true})" : R"(,"postOnly":false})";
         }
-    }
+    } // namespace
 
-    std::string order_payload_body(const SignedOrder &order,
-                                   const std::string &owner,
-                                   const std::string &order_type,
-                                   bool post_only,
-                                   bool defer_exec)
+    std::string order_payload_body(const SignedOrder &order, const std::string &owner,
+                                   const std::string &order_type, bool post_only, bool defer_exec)
     {
         std::string output;
         output.reserve(768);
@@ -135,10 +143,10 @@ namespace polymarket::detail
         return output;
     }
 
-    std::string batch_order_payload_body(
-        const BatchOrderEntry *orders, std::size_t count,
-        const std::string &owner,
-        const std::function<std::string(OrderType)> &order_type_to_string)
+    std::string
+    batch_order_payload_body(const BatchOrderEntry *orders, std::size_t count,
+                             const std::string &owner,
+                             const std::function<std::string(OrderType)> &order_type_to_string)
     {
         std::string output;
         output.reserve(2 + count * 769);
@@ -153,11 +161,10 @@ namespace polymarket::detail
         return output;
     }
 
-    std::string batch_order_payload_body(
-        const std::vector<BatchOrderEntry> &orders,
-        const std::string &owner,
-        const std::function<std::string(OrderType)> &order_type_to_string)
+    std::string
+    batch_order_payload_body(const std::vector<BatchOrderEntry> &orders, const std::string &owner,
+                             const std::function<std::string(OrderType)> &order_type_to_string)
     {
         return batch_order_payload_body(orders.data(), orders.size(), owner, order_type_to_string);
     }
-}
+} // namespace polymarket::detail

@@ -103,7 +103,8 @@ namespace polymarket
         // (see is_v2_position_id); MarketProtocol::Ctf matches the overloads above.
         SignedOrder sign_order(const OrderData &order, const std::string &exchange_address,
                                MarketProtocol protocol);
-        SignedOrder sign_order_with_salt(const OrderData &order, const std::string &exchange_address,
+        SignedOrder sign_order_with_salt(const OrderData &order,
+                                         const std::string &exchange_address,
                                          const std::string &salt, MarketProtocol protocol);
 
         // Sign a message hash (returns 65-byte signature with v,r,s)

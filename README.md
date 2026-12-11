@@ -309,6 +309,7 @@ real funds. API keys are per environment. Copy a preset and override fields to
 target a fork or a local server. The string constructors
 (`ClobClient(base_url, 137, ...)`) override only the production CLOB host and
 accept only chain 137.
+
 ### Send many orders in parallel
 
 ```cpp

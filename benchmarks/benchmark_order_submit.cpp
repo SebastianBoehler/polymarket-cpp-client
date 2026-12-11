@@ -21,14 +21,15 @@ using namespace polymarket;
 
 namespace
 {
-    constexpr const char *kPrivateKey = "0x0000000000000000000000000000000000000000000000000000000000000001";
-    constexpr const char *kExchange = "0xE111180000d2663C0091e4f400237545B87B996B";
+    constexpr const char *bench_private_key =
+        "0x0000000000000000000000000000000000000000000000000000000000000001";
+    constexpr const char *bench_exchange = "0xE111180000d2663C0091e4f400237545B87B996B";
 
     // Minimal keep-alive HTTP/1.1 server answering every request with a
     // successful order response.
     class OrderFixture
     {
-    public:
+      public:
         OrderFixture()
         {
             server_ = ::socket(AF_INET, SOCK_STREAM, 0);
@@ -56,7 +57,7 @@ namespace
 
         std::string url() const { return "http://127.0.0.1:" + std::to_string(port_); }
 
-    private:
+      private:
         void serve()
         {
             while (running_)
@@ -79,9 +80,11 @@ namespace
                             buffer.erase(0, header_end + 4 + body_size);
                             static const std::string body =
                                 R"({"success":true,"errorMsg":"","orderID":"0xabc","status":"live","takingAmount":"","makingAmount":""})";
-                            const std::string response =
-                                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
-                                std::to_string(body.size()) + "\r\nConnection: keep-alive\r\n\r\n" + body;
+                            const std::string response = "HTTP/1.1 200 OK\r\nContent-Type: "
+                                                         "application/json\r\nContent-Length: " +
+                                                         std::to_string(body.size()) +
+                                                         "\r\nConnection: keep-alive\r\n\r\n" +
+                                                         body;
                             (void)::write(client, response.data(), response.size());
                             continue;
                         }
@@ -105,7 +108,8 @@ namespace
         OrderData order;
         order.maker = maker;
         order.signer = maker;
-        order.token_id = "83782113303236477866335970881283179052006378592241188539196785830237452024272";
+        order.token_id =
+            "83782113303236477866335970881283179052006378592241188539196785830237452024272";
         order.maker_amount = "1000000";
         order.taker_amount = "2000000";
         order.side = OrderSide::BUY;
@@ -113,18 +117,20 @@ namespace
         return order;
     }
 
-    template <typename Step>
-    void run(const char *name, int iterations, Step step)
+    template <typename Step> void run(const char *name, int iterations, Step step)
     {
-        for (int warmup = 0; warmup < 100; ++warmup) step();
+        for (int warmup = 0; warmup < 100; ++warmup)
+            step();
         const auto start = std::chrono::steady_clock::now();
-        for (int index = 0; index < iterations; ++index) step();
+        for (int index = 0; index < iterations; ++index)
+            step();
         const auto elapsed = std::chrono::steady_clock::now() - start;
         std::cout << "benchmark=order_submit step=" << name << " iterations=" << iterations
                   << " avg_us="
-                  << std::chrono::duration<double, std::micro>(elapsed).count() / iterations << "\n";
+                  << std::chrono::duration<double, std::micro>(elapsed).count() / iterations
+                  << "\n";
     }
-}
+} // namespace
 
 int main(int argc, char **argv)
 {
@@ -132,10 +138,10 @@ int main(int argc, char **argv)
     OrderFixture fixture;
     ApiCredentials credentials{"00000000-0000-0000-0000-000000000000",
                                "c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2U=", "passphrase"};
-    ClobClient client(fixture.url(), 137, kPrivateKey, credentials);
-    OrderSigner signer(kPrivateKey, 137);
+    ClobClient client(fixture.url(), 137, bench_private_key, credentials);
+    OrderSigner signer(bench_private_key, 137);
     const auto order = sample_order(signer.address());
-    const auto signed_order = signer.sign_order(order, kExchange);
+    const auto signed_order = signer.sign_order(order, bench_exchange);
 
     {
         // The fixture serves one connection at a time; this one closes first.
@@ -144,11 +150,13 @@ int main(int argc, char **argv)
         const std::string body(560, 'x');
         run("raw_http_post", iterations, [&] { (void)raw.post("/order", body); });
     }
-    run("post_order", iterations, [&]
+    run("post_order", iterations,
+        [&]
         {
             if (!client.post_order(signed_order, OrderType::GTC).success)
-                throw std::runtime_error("order rejected"); });
-    run("sign_and_post", iterations, [&]
-        { (void)client.post_order(signer.sign_order(order, kExchange), OrderType::GTC); });
+                throw std::runtime_error("order rejected");
+        });
+    run("sign_and_post", iterations,
+        [&] { (void)client.post_order(signer.sign_order(order, bench_exchange), OrderType::GTC); });
     return 0;
 }

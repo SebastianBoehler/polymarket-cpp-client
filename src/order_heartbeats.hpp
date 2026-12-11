@@ -16,7 +16,7 @@ namespace polymarket::detail
     // heartbeat ID and the optional background sender.
     class OrderHeartbeats
     {
-    public:
+      public:
         using Send = std::function<Result<OrderHeartbeat>()>;
         using ErrorCallback = std::function<void(const SdkError &)>;
 
@@ -44,7 +44,7 @@ namespace polymarket::detail
 
         static bool is_id_mismatch(const SdkError &error);
 
-    private:
+      private:
         void run(std::chrono::milliseconds interval, const Send &send,
                  const ErrorCallback &on_error);
         // False once a stop was requested.

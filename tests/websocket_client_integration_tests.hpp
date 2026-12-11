@@ -212,16 +212,11 @@ namespace websocket_test
 
     inline bool run_websocket_client_integration_tests()
     {
-        return run_overflow_recovery_test() &&
-               run_live_reconfigure_rejection_test() &&
-               run_callback_stop_test(false) &&
-               run_callback_stop_test(true) &&
-               run_callback_stop_test(false, true) &&
-               run_callback_stop_test(true, true) &&
-               run_inline_dispatch_tests() &&
-               run_callback_exception_tests() &&
-               run_owner_reset_tests() &&
-               run_transport_callback_lifecycle_tests() &&
+        return run_overflow_recovery_test() && run_live_reconfigure_rejection_test() &&
+               run_callback_stop_test(false) && run_callback_stop_test(true) &&
+               run_callback_stop_test(false, true) && run_callback_stop_test(true, true) &&
+               run_inline_dispatch_tests() && run_callback_exception_tests() &&
+               run_owner_reset_tests() && run_transport_callback_lifecycle_tests() &&
                run_overlapping_callback_stop_test();
     }
 }

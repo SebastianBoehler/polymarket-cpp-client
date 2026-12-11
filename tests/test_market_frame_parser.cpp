@@ -32,8 +32,7 @@ namespace
         std::string error;
     };
 
-    template <typename Parse>
-    Outcome run(Parse parse, const std::string &message)
+    template <typename Parse> Outcome run(Parse parse, const std::string &message)
     {
         try
         {
@@ -83,10 +82,9 @@ namespace
     // repeated fields and sequencing fields; it never accepts more.
     bool allowed_divergence(const Outcome &scanner)
     {
-        return !scanner.events &&
-               (scanner.error.find("repeats a field") != std::string::npos ||
-                scanner.error.find("epoch") != std::string::npos ||
-                scanner.error.find("seq") != std::string::npos);
+        return !scanner.events && (scanner.error.find("repeats a field") != std::string::npos ||
+                                   scanner.error.find("epoch") != std::string::npos ||
+                                   scanner.error.find("seq") != std::string::npos);
     }
 
     void compare(const std::string &message, const std::string &label)
@@ -112,8 +110,12 @@ namespace
         R"([{"event_type":"book","market":"0x13c6","asset_id":"8378","timestamp":"1782753357257","hash":"0xabc","bids":[{"price":"0.48","size":"100.25"},{"price":"0.47","size":"3"}],"asks":[{"price":"0.52","size":"90.5"},{"price":"0.51","size":"1e2"}]}])",
         R"({"market":"0x311d","price_changes":[{"asset_id":"7604","price":"0.50","size":"150","side":"BUY","hash":"9c83","best_bid":"0.50","best_ask":"0.51","epoch":"019b1a6e-4c2f","seq":42},{"asset_id":"3169","price":"0.50","size":"0","side":"SELL","hash":"3cd5","epoch":"019b1a6e-4c2f","seq":42}],"timestamp":"1797250001450","event_type":"price_change"})",
         R"({"bids":[{"size":"8","price":"0.40"}],"asset_id":"yes","asks":[],"event_type":"book","epoch":"e","seq":"7"})",
-        "{\"event_type\":\"price_change\",\"price_changes\":[{\"asset_id\":\"y\\u00e9s\",\"price\":\"0.4\\u0035\",\"size\":12.5,\"side\":\"S\\u0045LL\"},{\"asset_id\":\"\",\"price\":\"bad\"},{\"price\":\"bad\"}],\"extra\":{\"nested\":[1,2.5e-3,true,false,null,\"\\ud83d\\ude00\"]}}",
-        " \t\r\n[ {\"event_type\" : \"book\" , \"asset_id\" : \"\xC3\xA9\" , \"bids\" : [ ] , \"asks\" : [ { \"price\" : 0.25 , \"size\" : 0 } ] } ] ",
+        "{\"event_type\":\"price_change\",\"price_changes\":[{\"asset_id\":\"y\\u00e9s\",\"price\":"
+        "\"0.4\\u0035\",\"size\":12.5,\"side\":\"S\\u0045LL\"},{\"asset_id\":\"\",\"price\":"
+        "\"bad\"},{\"price\":\"bad\"}],\"extra\":{\"nested\":[1,2.5e-3,true,false,null,"
+        "\"\\ud83d\\ude00\"]}}",
+        " \t\r\n[ {\"event_type\" : \"book\" , \"asset_id\" : \"\xC3\xA9\" , \"bids\" : [ ] , "
+        "\"asks\" : [ { \"price\" : 0.25 , \"size\" : 0 } ] } ] ",
         R"({"event_type":"last_trade_price","asset_id":"x","price":"0.5","bids":"ignored"})",
         R"({"event_type":"price_change","price_changes":null})",
         R"([{"event_type":"book","asset_id":"a","bids":[],"asks":[]},{"event_type":"price_change","price_changes":[{"asset_id":"b","price":"0.1","size":"1","side":"BUY"}]}])",
@@ -129,10 +131,18 @@ namespace
             const std::size_t at = random() % text.size();
             switch (random() % 4)
             {
-            case 0: text[at] = alphabet[random() % alphabet.size()]; break;
-            case 1: text.insert(at, 1, alphabet[random() % alphabet.size()]); break;
-            case 2: text.erase(at, 1); break;
-            default: text.resize(at); break;
+            case 0:
+                text[at] = alphabet[random() % alphabet.size()];
+                break;
+            case 1:
+                text.insert(at, 1, alphabet[random() % alphabet.size()]);
+                break;
+            case 2:
+                text.erase(at, 1);
+                break;
+            default:
+                text.resize(at);
+                break;
             }
         }
         return text;
@@ -144,7 +154,7 @@ namespace
         check(events.size() == 1, "exactly one event: " + message);
         return events.empty() ? detail::MarketBookEvent{} : events.front();
     }
-}
+} // namespace
 
 int main()
 {
@@ -157,7 +167,8 @@ int main()
 
     std::mt19937 random(20261212);
     for (int round = 0; round < 40000 && failures < 10; ++round)
-        compare(mutate(seeds[random() % seeds.size()], random), "mutation " + std::to_string(round));
+        compare(mutate(seeds[random() % seeds.size()], random),
+                "mutation " + std::to_string(round));
 
     // Field order does not matter: event_type arrives last on the live feed.
     const auto late = detail::parse_market_book_events(seeds[1]);
@@ -174,14 +185,15 @@ int main()
     check(!single(R"({"event_type":"book","asset_id":"a","bids":[],"asks":[],"epoch":"","seq":3})")
                .sequence.sequenced,
           "empty epoch is unsequenced");
-    for (const char *invalid : {
-             R"({"event_type":"book","asset_id":"a","bids":[],"asks":[],"epoch":"e"})",
-             R"({"event_type":"book","asset_id":"a","bids":[],"asks":[],"epoch":"e","seq":-1})",
-             R"({"event_type":"book","asset_id":"a","bids":[],"asks":[],"epoch":"e","seq":1.5})",
-             R"({"event_type":"book","asset_id":"a","asset_id":"b","bids":[],"asks":[]})",
-             R"({"event_type":"book","asset_id":"a","bids":[{"price":true,"size":"1"}],"asks":[]})",
-             R"({"event_type":"book","asset_id":"a","bids":[],"asks":[]} x)"})
-        check(!run(detail::parse_market_book_events, invalid).events, std::string("rejects ") + invalid);
+    for (const char *invalid :
+         {R"({"event_type":"book","asset_id":"a","bids":[],"asks":[],"epoch":"e"})",
+          R"({"event_type":"book","asset_id":"a","bids":[],"asks":[],"epoch":"e","seq":-1})",
+          R"({"event_type":"book","asset_id":"a","bids":[],"asks":[],"epoch":"e","seq":1.5})",
+          R"({"event_type":"book","asset_id":"a","asset_id":"b","bids":[],"asks":[]})",
+          R"({"event_type":"book","asset_id":"a","bids":[{"price":true,"size":"1"}],"asks":[]})",
+          R"({"event_type":"book","asset_id":"a","bids":[],"asks":[]} x)"})
+        check(!run(detail::parse_market_book_events, invalid).events,
+              std::string("rejects ") + invalid);
 
     return failures == 0 ? 0 : 1;
 }
