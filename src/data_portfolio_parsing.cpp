@@ -65,6 +65,8 @@ namespace polymarket::detail
         position.icon = field_string(item, "icon");
         position.event_slug = field_string(item, "event_slug");
         position.event_id = event_id(item, "event_id");
+        position.event_title = field_string(item, "event_title");
+        position.group_item_title = field_string(item, "group_item_title");
         position.outcome = field_string(item, "outcome");
         position.outcome_index = data_outcome_index(item, "outcome_index");
         position.opposite_outcome = field_string(item, "opposite_outcome");

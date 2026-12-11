@@ -44,6 +44,10 @@ namespace polymarket
         std::string icon;
         std::string event_slug;
         std::string event_id;
+        std::string event_title;
+        // The market's short label in a multi-market event, such as "Rene Haas"
+        // under "Next CEO of NVIDIA?"; empty for a single-market event.
+        std::string group_item_title;
         std::string outcome;
         std::optional<int> outcome_index;
         std::string opposite_outcome;

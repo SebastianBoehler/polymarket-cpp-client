@@ -26,8 +26,8 @@ namespace polymarket::detail
                      {"OPEN", "REDEEMABLE", "REDEEMABLE_LOST", "MERGEABLE", "CLOSED"});
         check_choice("filter_type", filter.filter_type, {"CASH", "TOKENS"});
         check_choice("sort_by", filter.sort_by,
-                     {"CURRENT_VALUE", "PRICE", "TOKENS", "UNREALIZED_PNL", "REALIZED_PNL",
-                      "TOTAL_PNL", "TIMESTAMP"});
+                     {"CURRENT_VALUE", "PRICE", "AVG_PRICE", "TOKENS", "UNREALIZED_PNL",
+                      "REALIZED_PNL", "TOTAL_PNL", "TIMESTAMP"});
         check_choice("sort_direction", filter.sort_direction, {"ASC", "DESC"});
         data_check_selectors(filter.condition_ids, filter.event_ids);
         const auto event_ids = data_event_ids(filter.event_ids);
@@ -42,6 +42,10 @@ namespace polymarket::detail
             throw std::invalid_argument(filter.status + " requires user");
         if (filter.status == "CLOSED" && filter.include_archived.value_or(false))
             throw std::invalid_argument("include_archived is invalid with CLOSED");
+        if (filter.sort_by == "AVG_PRICE" && has_user &&
+            (filter.status == "CLOSED" || filter.status == "REDEEMABLE_LOST"))
+            throw std::invalid_argument("AVG_PRICE is invalid with a user's " + filter.status +
+                                        " positions");
         data_check_amount("filter_amount", filter.filter_amount);
         const auto title = checked_title(filter.title);
 

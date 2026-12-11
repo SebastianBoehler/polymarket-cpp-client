@@ -120,7 +120,7 @@ namespace clob_test
         {
             LocalServer server;
             DataClient client(local_environment(server.url()));
-            std::vector<DataPositionFilter> bad(10);
+            std::vector<DataPositionFilter> bad(12);
             bad[0].condition_ids = {condition, "0x" + condition.substr(4)};
             bad[1].event_ids = {1};
             bad[1].condition_ids = {condition};
@@ -140,6 +140,12 @@ namespace clob_test
             bad[8].condition_ids = {condition};
             bad[8].event_ids = {3};
             bad[9] = {};
+            bad[10].user = user;
+            bad[10].status = "CLOSED";
+            bad[10].sort_by = "AVG_PRICE";
+            bad[11].user = user;
+            bad[11].status = "REDEEMABLE_LOST";
+            bad[11].sort_by = "AVG_PRICE";
             bool all_rejected = true;
             for (const auto &filter : bad)
             {
@@ -166,11 +172,22 @@ namespace clob_test
             const bool no_requests = server.requests().empty();
             server.enqueue(empty_page);
             auto accented = client.positions_pager(long_title).next_page();
+            DataPositionFilter closed_market;
+            closed_market.condition_ids = {condition};
+            closed_market.status = "CLOSED";
+            closed_market.sort_by = "AVG_PRICE";
+            server.enqueue(empty_page);
+            auto market_sorted = client.positions_pager(closed_market).next_page();
+            const auto requests = server.requests();
             return check(all_rejected, "invalid position filters must fail with InvalidArgument") &&
                    check(reads_rejected,
                          "invalid portfolio reads must fail with InvalidArgument") &&
                    check(no_requests, "invalid arguments must not send requests") &&
-                   check(accented.ok(), "a title limit must count characters, not bytes");
+                   check(accented.ok(), "a title limit must count characters, not bytes") &&
+                   check(market_sorted.ok() && requests.size() == 2 &&
+                             requests[1].target == "/v2/positions?condition_id=" + condition +
+                                                       "&status=CLOSED&sort_by=AVG_PRICE&limit=100",
+                         "a market's closed positions must accept AVG_PRICE");
         }
 
         bool test_failures()
