@@ -23,7 +23,7 @@ namespace approvals_test
         return to_hex(evm_abi_encode({EvmAbiValue::uint256(value)}));
     }
 
-    // Answers the 17 approval checks for `owner`. Results are given in
+    // Answers the 19 approval checks for `owner`. Results are given in
     // required order: ERC-20 allowances, then isApprovedForAll flags.
     inline void expect_approval_reads(clob_test::LocalServer &node, const std::string &owner,
                                       const std::vector<std::string> &results)
@@ -119,7 +119,7 @@ namespace approvals_test
     {
         auto results = all_approved();
         results[1] = word("0");
-        results[7] = word("0");
+        results[8] = word("0");
         expect_approval_reads(node, kWallet, results);
     }
 

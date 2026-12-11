@@ -3,6 +3,15 @@
 Rebuild consumers against matching headers and libraries whenever you upgrade.
 Release notes for each version live in [`docs/releases/`](releases/).
 
+## Trading approvals (unreleased)
+
+`required_trading_approvals()` now also grants the CTF Neg Risk Adapter
+(`0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296`) a max pUSD allowance and
+ConditionalTokens operator approval, which the CLOB checks on orders in CTF
+neg-risk markets. Wallets set up with an earlier version report
+`is_fully_approved == false` until `setup_trading_approvals()` sends the two
+missing approvals.
+
 ## Data API v2 (unreleased)
 
 Polymarket retired Data API v1 and the CLOB `/prices-history` route; both now

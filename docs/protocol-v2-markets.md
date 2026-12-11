@@ -87,10 +87,9 @@ client.update_balance_allowance(polymarket::conditional_asset_type(market.protoc
 `required_trading_approvals()` already grants pUSD `approve(ExchangeV3, max)`
 and PositionManager `setApprovalForAll(ExchangeV3, true)`. All pUSD allowances
 in that set are the maximum, which the CLOB requires from December 29, 2026.
-Like the official SDKs, the set does not include the CTF Neg Risk Adapter
-(`0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296`), which the CLOB still checks
-for orders on CTF neg-risk markets. Grant it with `approve_erc20` and
-`approve_erc1155_for_all` when you trade those markets.
+Unlike the official SDKs, the set also includes the CTF Neg Risk Adapter
+(`0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296`): the CLOB still checks its pUSD
+and ConditionalTokens approvals on orders in CTF neg-risk markets.
 
 ## Verification
 
