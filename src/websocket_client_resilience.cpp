@@ -225,6 +225,19 @@ namespace polymarket::detail
         }
     }
 
+    void WebSocketClientState::dispatch_inline(const std::string &message)
+    {
+        // Same admission as the queue: frames after a gap wait for the
+        // resnapshot, and a stopped worker means the client is stopping.
+        if (resnapshot_pending_.load())
+        {
+            message_queue_->record_drop();
+            return;
+        }
+        if (!worker_running_.load()) return;
+        dispatch_message(message, stream_generation_.load());
+    }
+
     void WebSocketClientState::request_resnapshot(const std::string &reason)
     {
         if (transport_stop_pending_.load()) return;

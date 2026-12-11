@@ -279,6 +279,10 @@ namespace polymarket
         // Connection settings
         int ws_ping_interval_ms = 10000;
         int ws_connect_timeout_ms = 5000;
+        // Parse market frames on the socket thread (see
+        // WebSocketOptions::inline_dispatch). Lowest latency; callbacks
+        // then run on the socket thread and must stay short.
+        bool ws_inline_dispatch = false;
         uint64_t max_book_age_ms = 2000;
         int http_timeout_ms = 5000;
         int max_markets = 50;

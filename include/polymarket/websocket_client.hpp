@@ -53,6 +53,12 @@ namespace polymarket
         // through libcurl, so it supports the same proxy schemes as HTTP.
         std::string proxy_url;
         std::string interface_name;
+        // Run message callbacks directly on the transport thread instead of
+        // copying each frame into a queue for a dispatch thread. Removes a
+        // copy and a thread wake-up per frame; a slow callback then delays
+        // reading the socket, so keep callbacks short. Queue overflow
+        // detection does not apply in this mode.
+        bool inline_dispatch{false};
     };
 
     struct WebSocketStats

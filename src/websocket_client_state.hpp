@@ -97,6 +97,7 @@ namespace polymarket::detail
         void finish_disconnect();
         void publish_disconnected();
 
+        void dispatch_inline(const std::string &message);
         void enqueue_message(const std::string &message);
         void dispatch_message(const std::string &message, uint64_t generation);
         void mark_stream_gap();

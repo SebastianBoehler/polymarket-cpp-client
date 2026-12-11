@@ -168,7 +168,10 @@ namespace polymarket::detail
             messages_received_++;
             bytes_received_ += message->str.size();
             last_message_time_ns_.store(now_ns());
-            enqueue_message(message->str);
+            if (options_.inline_dispatch)
+                dispatch_inline(message->str);
+            else
+                enqueue_message(message->str);
             break;
         case ix::WebSocketMessageType::Ping:
         case ix::WebSocketMessageType::Pong:

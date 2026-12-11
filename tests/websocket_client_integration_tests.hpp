@@ -2,6 +2,7 @@
 
 #include "polymarket/websocket_client.hpp"
 #include "websocket_callback_exception_tests.hpp"
+#include "websocket_inline_dispatch_tests.hpp"
 #include "websocket_owner_reset_tests.hpp"
 #include "websocket_test_server.hpp"
 #include "websocket_transport_callback_tests.hpp"
@@ -41,12 +42,13 @@ namespace websocket_test
         return predicate();
     }
 
-    inline bool run_callback_stop_test(bool sequenced)
+    inline bool run_callback_stop_test(bool sequenced, bool inline_dispatch = false)
     {
         LocalWebSocketServer server;
         polymarket::WebSocketClient client;
         polymarket::WebSocketOptions options;
         options.reconnect_enabled = false;
+        options.inline_dispatch = inline_dispatch;
         client.configure(options);
         client.set_url(server.url());
 
@@ -214,6 +216,9 @@ namespace websocket_test
                run_live_reconfigure_rejection_test() &&
                run_callback_stop_test(false) &&
                run_callback_stop_test(true) &&
+               run_callback_stop_test(false, true) &&
+               run_callback_stop_test(true, true) &&
+               run_inline_dispatch_tests() &&
                run_callback_exception_tests() &&
                run_owner_reset_tests() &&
                run_transport_callback_lifecycle_tests() &&

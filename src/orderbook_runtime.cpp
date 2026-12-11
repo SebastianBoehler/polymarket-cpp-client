@@ -67,8 +67,11 @@ namespace polymarket::detail
         : config_(validated_config(config))
     {
         websocket_.set_url(config_.clob_ws_url);
-        websocket_.set_ping_interval_ms(config_.ws_ping_interval_ms);
-        websocket_.set_auto_reconnect(true);
+        auto options = websocket_.options();
+        options.ping_interval_ms = config_.ws_ping_interval_ms;
+        options.reconnect_enabled = true;
+        options.inline_dispatch = config_.ws_inline_dispatch;
+        websocket_.configure(options);
     }
 
     OrderbookRuntime::~OrderbookRuntime()
