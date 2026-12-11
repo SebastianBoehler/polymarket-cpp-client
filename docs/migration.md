@@ -35,7 +35,8 @@ and the API's per-interval minimums apply (10 minutes for `max`, `all`, and
 
 ## CLOB changes of December 14, 2026 (unreleased)
 
-Source compatible. `ClobClient` gained a member, so rebuild consumers.
+Source compatible except for braced `get_open_orders` calls (below).
+`ClobClient` gained a member, so rebuild consumers.
 
 - `GET /data/orders` now rejects `asset_id` without `market`. Filter by asset
   with `get_open_orders_result(OpenOrderFilter{market, asset_id})` or the
@@ -88,6 +89,7 @@ members, so rebuild everything that includes the headers.
 - New opt-ins: `WebSocketOptions::inline_dispatch`,
   `Config::ws_inline_dispatch`, `ClobClient::set_order_connections`, and
   `ClobClient::create_orders`. Defaults keep the previous threading behavior.
+
 ## v4
 
 The string-based `ClobClient` constructors now accept only chain 137. Code such
