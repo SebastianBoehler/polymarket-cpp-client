@@ -2,6 +2,7 @@
 
 #include "polymarket/orderbook.hpp"
 #include "polymarket/websocket_client.hpp"
+#include "orderbook_stream.hpp"
 
 #include <atomic>
 #include <memory>
@@ -96,7 +97,7 @@ namespace polymarket::detail
 
         mutable std::shared_mutex orderbooks_mutex_;
         std::unordered_map<std::string, Orderbook> orderbooks_;
-        std::unordered_set<std::string> snapshot_ready_;
+        StreamCursors snapshot_ready_;
 
         mutable std::shared_mutex markets_mutex_;
         std::unordered_map<std::string, std::shared_ptr<LiveMarketState>> markets_;

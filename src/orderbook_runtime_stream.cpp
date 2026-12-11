@@ -61,6 +61,7 @@ namespace polymarket::detail
         const auto callbacks = callbacks_snapshot();
         std::string condition_id;
         std::optional<Orderbook> callback_book;
+        bool resync = false;
         {
             std::lock_guard subscription_lock(subscriptions_mutex_);
             if (!stream_is_current(expected_generation,
@@ -75,36 +76,54 @@ namespace polymarket::detail
                 std::unique_lock book_lock(orderbooks_mutex_);
                 const auto applied = apply_stream_book_event(
                     orderbooks_, snapshot_ready_, event, received_ns);
-                if (!applied ||
-                    !stream_is_current(expected_generation,
-                                       expected_websocket_generation))
+                resync = applied.status == StreamApply::Resync;
+                if (!resync &&
+                    (!applied.applied() ||
+                     !stream_is_current(expected_generation,
+                                        expected_websocket_generation)))
                     return;
-                top = *applied;
-                if (callbacks->update)
+                top = applied.top;
+                if (!resync && callbacks->update)
                     callback_book = orderbooks_.at(event.asset_id);
             }
 
             std::shared_lock market_lock(markets_mutex_);
-            if (!stream_is_current(expected_generation,
-                                   expected_websocket_generation))
-                return;
             const auto found = markets_.find(condition_id);
-            if (found == markets_.end()) return;
-            auto &market = *found->second;
-            if (event.asset_id == market.token_yes)
+            if (resync)
             {
-                market.best_ask_yes.store(top.ask);
-                market.best_ask_yes_size.store(top.ask_size);
-                market.last_update_yes_ns.store(received_ns);
+                // Drop the stale leg now; the resnapshot rebuilds it.
+                if (found != markets_.end())
+                    reset_market_leg(*found->second, event.asset_id);
             }
-            else if (event.asset_id == market.token_no)
+            else
             {
-                market.best_ask_no.store(top.ask);
-                market.best_ask_no_size.store(top.ask_size);
-                market.last_update_no_ns.store(received_ns);
+                if (!stream_is_current(expected_generation,
+                                       expected_websocket_generation) ||
+                    found == markets_.end())
+                    return;
+                auto &market = *found->second;
+                if (event.asset_id == market.token_yes)
+                {
+                    market.best_ask_yes.store(top.ask);
+                    market.best_ask_yes_size.store(top.ask_size);
+                    market.last_update_yes_ns.store(received_ns);
+                }
+                else if (event.asset_id == market.token_no)
+                {
+                    market.best_ask_no.store(top.ask);
+                    market.best_ask_no_size.store(top.ask_size);
+                    market.last_update_no_ns.store(received_ns);
+                }
+                market.last_update_ns.store(received_ns);
+                market.update_count++;
             }
-            market.last_update_ns.store(received_ns);
-            market.update_count++;
+        }
+        if (resync)
+        {
+            if (stream_is_current(expected_generation, expected_websocket_generation))
+                websocket_.request_resnapshot(
+                    "market feed sequence gap; resnapshot required");
+            return;
         }
 
         total_updates_++;

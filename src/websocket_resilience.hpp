@@ -25,10 +25,20 @@ namespace polymarket::detail
         Closed
     };
 
+    // Market-feed sequencing (epoch, seq). Unsequenced data has no epoch.
+    // The epoch is kept as a 64-bit hash of its text to stay allocation-free.
+    struct StreamSequence
+    {
+        bool sequenced{false};
+        uint64_t epoch{0};
+        uint64_t seq{0};
+    };
+
     struct MarketPriceChange
     {
         bool bid{false};
         PriceLevel level;
+        StreamSequence sequence;
     };
 
     struct MarketBookEvent
@@ -38,6 +48,7 @@ namespace polymarket::detail
         std::vector<PriceLevel> bids;
         std::vector<PriceLevel> asks;
         std::vector<MarketPriceChange> changes;
+        StreamSequence sequence; // snapshots only
     };
 
     struct MarketTickSizeChange
@@ -78,6 +89,7 @@ namespace polymarket::detail
                                                    bool subscribe);
     bool reconnect_limit_reached(uint32_t retries, int max_reconnect_attempts);
     std::vector<MarketBookEvent> parse_market_book_events(const std::string &message);
+    void apply_market_price_change(Orderbook &book, const MarketPriceChange &change);
     void apply_market_book_event(Orderbook &book,
                                  const MarketBookEvent &event,
                                  uint64_t received_ns);
