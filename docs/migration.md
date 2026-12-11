@@ -56,6 +56,20 @@ Source compatible. `ClobClient` gained a member, so rebuild consumers.
   NEX a `FAILED` fill can still be confirmed later, so check `get_trade` before
   treating a `TransactionFailed` settlement as final.
 
+## Data API and Gamma additions of December 2026 (unreleased)
+
+Source compatible, but `DataPosition` and `DataResolution` gained members, so
+rebuild everything that includes the headers.
+
+- `DataPosition` carries `event_title` and `group_item_title`, both empty when
+  unavailable. `DataPositionFilter::sort_by` accepts `AVG_PRICE`, except with a
+  user's `CLOSED` or `REDEEMABLE_LOST` positions, which fail with
+  `InvalidArgument` because the Data API answers them with HTTP 400.
+- `DataClient::positions_snapshot_pager` reads `GET /v2/positions/snapshot`.
+- `DataResolution::uma` holds the UMA request state of Protocol V2 markets that
+  resolve through UMA, and stays unset for other rows.
+- `GammaClient::market_clarifications_pager` reads `GET /market-clarifications`.
+
 ## Latency and order concurrency (unreleased)
 
 Source compatible, but `WebSocketOptions`, `Config`, and `ClobClient` gained

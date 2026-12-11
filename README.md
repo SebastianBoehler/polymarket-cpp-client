@@ -90,8 +90,8 @@ Tick size and neg-risk metadata are resolved and cached for you. See
 | **Trading**            | CLOB V2 EIP-712 order signing (EOA, proxy, Safe, `POLY_1271` deposit wallets), limit and market orders, batch posting, cancels, tick-size rounding |
 | **Order flow**         | Book-walk fill estimates, one-call limit and market orders with post-only, GTD, and worst-price bounds, on-chain settlement waits                  |
 | **Market data**        | REST books, prices, midpoints, markets, trades; WebSocket orderbook streaming with reconnect, subscription replay, gap detection, backpressure     |
-| **Discovery**          | Typed `GammaClient` for markets, events, tags, series, sports, teams, search, comments, and profiles                                               |
-| **Data API**           | Typed `DataClient` for wallet activity, positions, portfolio analytics, market data, and leaderboards                                              |
+| **Discovery**          | Typed `GammaClient` for markets, events, tags, series, sports, teams, search, comments, profiles, and market clarifications                        |
+| **Data API**           | Typed `DataClient` for wallet activity, positions, end-of-day snapshots, portfolio analytics, market data, UMA resolutions, and leaderboards       |
 | **Public streams**     | `RtdsStream` for comments, reactions, and prices; `SportsStream` for live game results, with gap and recovery callbacks                            |
 | **Pagination**         | `Paginator<T>` and CLOB, Gamma, and Data API pagers with page iteration, bounded collection, resume tokens, and explicit errors                    |
 | **User stream**        | Authenticated `UserStream` with typed order/trade events, gap callbacks, and REST reconciliation hooks                                             |
@@ -422,6 +422,33 @@ positions.merge_positions(condition_id, "max").wait();
 
 See [docs/position-operations.md](docs/position-operations.md) for wallet types,
 batching and atomicity, errors, and the approval set.
+
+### Wallet snapshots, resolutions, and clarifications
+
+`DataClient::positions_snapshot_pager` returns a wallet's positions at the end
+of a closed UTC day, with the day's totals on the first page. Days from
+2025-12-31 through yesterday are served, and the Data API allows one new walk
+per client every 30 seconds. `get_resolutions` reports the UMA request behind a
+Protocol V2 market, and `GammaClient::market_clarifications_pager` lists the
+notes posted on a market after trading begins.
+
+```cpp
+polymarket::DataClient data;
+auto days = data.positions_snapshot_pager(wallet, "2026-12-10", 1000);
+for (const auto &page : days.items())
+{
+    if (page.summary) std::cout << page.summary->value << " USDC\n";
+    for (const auto &position : page.positions)
+        std::cout << position.title << " " << position.price_source << "\n";
+}
+
+auto resolutions = data.get_resolutions({.condition_ids = {condition_id}});
+if (resolutions.ok() && !resolutions.value().empty() && resolutions.value()[0].uma)
+    std::cout << "UMA state: " << resolutions.value()[0].uma->state << "\n";
+
+polymarket::GammaClient gamma;
+auto notes = gamma.market_clarifications_pager({.market_ids = {market_id}}).collect();
+```
 
 ### Neg-risk markets
 
