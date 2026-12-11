@@ -120,7 +120,7 @@ include(FetchContent)
 FetchContent_Declare(
     polymarket_client
     GIT_REPOSITORY https://github.com/SebastianBoehler/polymarket-cpp-client.git
-    GIT_TAG v4.0.0 # or any release tag
+    GIT_TAG v5.0.0 # or any release tag
 )
 FetchContent_MakeAvailable(polymarket_client)
 
@@ -135,13 +135,13 @@ dependencies and headers:
 
 ```bash
 # macOS arm64 (use polymarket-cpp-client-linux-x64.tar.gz on Linux)
-curl -LO https://github.com/SebastianBoehler/polymarket-cpp-client/releases/download/v4.0.0/polymarket-cpp-client-macos-arm64.tar.gz
-mkdir -p polymarket-cpp-client-4.0.0
-tar -xzf polymarket-cpp-client-macos-arm64.tar.gz -C polymarket-cpp-client-4.0.0
+curl -LO https://github.com/SebastianBoehler/polymarket-cpp-client/releases/download/v5.0.0/polymarket-cpp-client-macos-arm64.tar.gz
+mkdir -p polymarket-cpp-client-5.0.0
+tar -xzf polymarket-cpp-client-macos-arm64.tar.gz -C polymarket-cpp-client-5.0.0
 ```
 
 ```cmake
-# cmake -S . -B build -DCMAKE_PREFIX_PATH=/absolute/path/to/polymarket-cpp-client-4.0.0
+# cmake -S . -B build -DCMAKE_PREFIX_PATH=/absolute/path/to/polymarket-cpp-client-5.0.0
 find_package(polymarket_client REQUIRED)
 target_link_libraries(your_target PRIVATE polymarket::client)
 ```
@@ -523,7 +523,7 @@ Methodology and how to compare branches: [docs/benchmarks.md](docs/benchmarks.md
 | [Protocol V2 markets](docs/protocol-v2-markets.md)   | Trading V2 markets alongside CTF markets               |
 | [Benchmarks](docs/benchmarks.md)                     | Benchmark targets and methodology                      |
 | [Migration guide](docs/migration.md)                 | Upgrading between major versions                       |
-| [v4.0.0 release notes](docs/releases/v4.0.0.md)      | New APIs, compatibility changes, and validation limits |
+| [v5.0.0 release notes](docs/releases/v5.0.0.md)      | New APIs, compatibility changes, and validation limits |
 | [Protocol development](docs/protocol-development.md) | Rules for protocol, signing, and stream lifecycle work |
 | [Releasing](docs/releasing.md)                       | Release process for maintainers                        |
 
