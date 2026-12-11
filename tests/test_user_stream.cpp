@@ -166,6 +166,8 @@ int main()
     if (!delayed_handshake_tests()) return 1;
     if (!authentication_failure_tests(true)) return 1;
     if (!authentication_failure_tests(false)) return 1;
+    if (!buffer_full_tests(1011)) return 1;
+    if (!buffer_full_tests(1008)) return 1;
     std::cout << "user stream tests passed\n";
     return 0;
 }

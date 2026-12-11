@@ -71,10 +71,11 @@ namespace polymarket
     using UserOrderCallback = std::function<void(const UserOrderEvent &order)>;
     using UserTradeCallback = std::function<void(const UserTradeEvent &trade)>;
     // Fired immediately whenever events may have been missed (every connect,
-    // disconnect, queue overflow, or invalid payload). Treat local order and
-    // trade state as stale; do not reconcile here, because on reconnect it
-    // runs before the subscription is restored and the server does not replay
-    // events missed in between.
+    // disconnect, queue overflow, invalid payload, or server close, including
+    // "Channel buffer full" after a burst of events, which reconnects). Treat
+    // local order and trade state as stale; do not reconcile here, because on
+    // reconnect it runs before the subscription is restored and the server
+    // does not replay events missed in between.
     using UserStreamGapCallback = std::function<void()>;
     // Fired once the authenticated subscription has been resent after a gap.
     // Reconcile order and trade state via REST (`ClobClient::get_open_orders`,
@@ -82,7 +83,8 @@ namespace polymarket
     using UserStreamRecoveredCallback = std::function<void()>;
     // Fired when the server rejects the session (close code 1008, e.g. invalid
     // API credentials). The stream stops reconnecting and run() returns; call
-    // connect() to retry.
+    // connect() to retry. A "Channel buffer full" close is not a rejection,
+    // whatever its code: the stream reconnects and reports a gap instead.
     using UserStreamErrorCallback = std::function<void(const std::string &error)>;
 
     // Authenticated user-channel stream. Subscriptions are replayed with the

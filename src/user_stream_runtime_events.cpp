@@ -1,8 +1,11 @@
 #include "user_stream_runtime.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <exception>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <variant>
 
@@ -12,6 +15,21 @@ namespace polymarket::detail
     {
         // CLOB closes the user channel with policy violation on bad credentials.
         constexpr uint16_t policy_violation_close_code = 1008;
+
+        // A burst of user events can close the channel with "Channel buffer
+        // full". The close code is undocumented, so match the reason.
+        bool is_channel_buffer_full(const std::string &reason)
+        {
+            constexpr std::string_view marker = "buffer full";
+            const auto found = std::search(
+                reason.begin(), reason.end(), marker.begin(), marker.end(),
+                [](char left, char right)
+                {
+                    return std::tolower(static_cast<unsigned char>(left)) ==
+                           std::tolower(static_cast<unsigned char>(right));
+                });
+            return found != reason.end();
+        }
     }
 
     void UserStreamRuntime::handle_stream_gap(uint64_t websocket_generation)
@@ -44,7 +62,9 @@ namespace polymarket::detail
 
     void UserStreamRuntime::handle_close(uint16_t code, const std::string &reason)
     {
-        if (code != policy_violation_close_code ||
+        // A buffer-full close is not a rejection: the transport reconnects,
+        // and the gap and recovery callbacks prompt a REST reconcile.
+        if (code != policy_violation_close_code || is_channel_buffer_full(reason) ||
             !owner_active_.load(std::memory_order_acquire) ||
             !stream_active_.load(std::memory_order_acquire))
             return;
