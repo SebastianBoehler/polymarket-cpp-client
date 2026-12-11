@@ -92,6 +92,10 @@ namespace polymarket
         Paginator<GammaTeam> teams_pager(const GammaTeamFilter &filter = {},
                                          std::size_t page_size = 20,
                                          const PageRequest &resume = {});
+        // Published market clarifications in offset pages of at most 100.
+        Paginator<GammaMarketClarification>
+        market_clarifications_pager(const GammaMarketClarificationFilter &filter = {},
+                                    std::size_t page_size = 20, const PageRequest &resume = {});
 
         // One aggregate result per page, from page 1 while the server reports
         // more. page_size is the limit per result type.

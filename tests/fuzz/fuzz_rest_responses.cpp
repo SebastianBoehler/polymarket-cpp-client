@@ -100,6 +100,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
     parse_or_reject([&] { (void)detail::parse_gamma_sports(body); });
     parse_or_reject([&] { (void)detail::parse_gamma_sports_market_types(body); });
     parse_or_reject([&] { (void)detail::parse_gamma_teams(body); });
+    parse_or_reject([&] { (void)detail::parse_gamma_market_clarifications(body); });
     parse_or_reject([&] { (void)detail::parse_gamma_comments(body); });
     parse_or_reject([&] { (void)detail::parse_gamma_comment_keyset_page(body); });
     parse_or_reject(

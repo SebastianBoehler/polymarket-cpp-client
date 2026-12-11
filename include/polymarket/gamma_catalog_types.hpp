@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
-// Gamma tags, series, sports and teams, following the official py-sdk models
-// with the conventions in gamma_types.hpp.
+// Gamma tags, series, sports, teams and market clarifications, following the
+// official py-sdk models with the conventions in gamma_types.hpp.
 namespace polymarket
 {
     // Tag templates are left in `raw`.
@@ -87,6 +87,31 @@ namespace polymarket
         std::optional<std::int64_t> provider_id;
         std::string created_at;
         std::string updated_at;
+        nlohmann::json raw;
+    };
+
+    // A note posted on a market after trading begins to clarify how it
+    // settles. `state` is pending, queued, success, failed or cancelled;
+    // `clear_book` is whether open orders were cleared when it was posted, and
+    // `tx_timestamp` is when it was posted on-chain.
+    struct GammaMarketClarification
+    {
+        std::string id;
+        std::string market_id;
+        std::string event_id;
+        std::string question_id;
+        std::string content;
+        std::string state;
+        std::optional<bool> clear_book;
+        std::optional<bool> notify_discord;
+        std::optional<bool> show_in_frontend;
+        std::string adapter_address;
+        std::string neg_risk_request_id;
+        std::string tx_hash;
+        std::string created_at;
+        std::string queued_at;
+        std::string scheduled_for;
+        std::string tx_timestamp;
         nlohmann::json raw;
     };
 

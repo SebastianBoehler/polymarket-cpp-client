@@ -42,6 +42,18 @@ namespace polymarket::detail
         return query.str();
     }
 
+    std::string gamma_market_clarification_query(const GammaMarketClarificationFilter &filter)
+    {
+        QueryBuilder query;
+        query.add("ascending", filter.ascending);
+        query.add("event_id", filter.event_ids);
+        query.add("market_id", filter.market_ids);
+        query.add("order", filter.order);
+        query.add("question_id", filter.question_ids);
+        query.add("tx_hash", filter.tx_hash);
+        return query.str();
+    }
+
     std::string gamma_tag_lookup_query(const GammaTagLookupOptions &options)
     {
         QueryBuilder query;
