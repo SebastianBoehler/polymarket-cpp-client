@@ -1,9 +1,7 @@
+#include "order_execution.hpp"
 #include "polymarket/order_signer.hpp"
 #include <chrono>
 #include <iostream>
-#include <nlohmann/json.hpp>
-
-using json = nlohmann::json;
 using namespace polymarket;
 
 namespace
@@ -28,28 +26,18 @@ namespace
         return order;
     }
 
-    std::string serialize_payload(const SignedOrder &order)
+    template <typename Serialize>
+    void run(const char *name, const SignedOrder &order, int iterations, Serialize serialize)
     {
-        json body;
-        body["order"] = {
-            {"salt", std::stoll(order.salt)},
-            {"maker", order.maker},
-            {"signer", order.signer},
-            {"tokenId", order.token_id},
-            {"makerAmount", order.maker_amount},
-            {"takerAmount", order.taker_amount},
-            {"expiration", order.expiration},
-            {"side", order.side == 0 ? "BUY" : "SELL"},
-            {"signatureType", order.signature_type},
-            {"timestamp", order.timestamp},
-            {"metadata", order.metadata},
-            {"builder", order.builder},
-            {"signature", order.signature}};
-        body["owner"] = "owner-key";
-        body["orderType"] = "GTC";
-        body["deferExec"] = false;
-        body["postOnly"] = false;
-        return body.dump();
+        const auto start = std::chrono::steady_clock::now();
+        std::size_t bytes = 0;
+        for (int i = 0; i < iterations; ++i)
+            bytes += serialize(order).size();
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+        const auto elapsed_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count();
+        std::cout << "benchmark=order_payload mode=" << name << " iterations=" << iterations
+                  << " avg_ns=" << static_cast<double>(elapsed_ns) / iterations
+                  << " bytes=" << bytes << "\n";
     }
 }
 
@@ -57,19 +45,10 @@ int main(int argc, char **argv)
 {
     const int iterations = argc > 1 ? std::stoi(argv[1]) : 100000;
     const auto order = sample_order();
-
-    auto start = std::chrono::steady_clock::now();
-    std::size_t bytes = 0;
-    for (int i = 0; i < iterations; ++i)
-    {
-        bytes += serialize_payload(order).size();
-    }
-    auto end = std::chrono::steady_clock::now();
-    const auto elapsed_us = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-
-    std::cout << "benchmark=order_payload iterations=" << iterations
-              << " total_us=" << elapsed_us
-              << " avg_us=" << static_cast<double>(elapsed_us) / iterations
-              << " bytes=" << bytes << "\n";
+    // The JSON DOM path is kept for tests; POST /order uses the direct writer.
+    run("json_dom", order, iterations, [](const SignedOrder &value)
+        { return polymarket::detail::order_payload_json(value, "owner-key", "GTC").dump(); });
+    run("direct", order, iterations, [](const SignedOrder &value)
+        { return polymarket::detail::order_payload_body(value, "owner-key", "GTC"); });
     return 0;
 }
