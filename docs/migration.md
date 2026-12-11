@@ -3,7 +3,24 @@
 Rebuild consumers against matching headers and libraries whenever you upgrade.
 Release notes for each version live in [`docs/releases/`](releases/).
 
-## Trading approvals (unreleased)
+## v5
+
+Two source changes need edits, and every consumer must rebuild:
+
+- `positions_pager`, `redeemable_positions_pager`, and
+  `mergeable_positions_pager` take a `PageRequest` to resume instead of a
+  `size_t` offset. Drop the offset argument, or pass a saved
+  `Paginator::resume_token()`.
+- Braced `get_open_orders({})` and `get_open_orders({"0x..."})` calls no longer
+  compile. Call `get_open_orders()` or pass a `std::string`.
+
+Public layouts changed, including `ClobClient`, `Config`, `WebSocketOptions`,
+`WebSocketStats`, `DataPosition`, and `DataResolution`. CMake package version
+checks reject a v4 requirement against v5; update
+`find_package(polymarket_client 4 ...)` to request version 5 if you specify a
+major version.
+
+### Trading approvals
 
 `required_trading_approvals()` now also grants the CTF Neg Risk Adapter
 (`0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296`) a max pUSD allowance and
@@ -12,7 +29,7 @@ neg-risk markets. Wallets set up with an earlier version report
 `is_fully_approved == false` until `setup_trading_approvals()` sends the two
 missing approvals.
 
-## Data API v2 (unreleased)
+### Data API v2
 
 Polymarket retired Data API v1 and the CLOB `/prices-history` route; both now
 return HTTP 410. `get_positions`, `get_redeemable_positions`, and
@@ -33,7 +50,7 @@ and the API's per-interval minimums apply (10 minutes for `max`, `all`, and
 `1m`; 5 for `1w`). Invalid tokens, windows, intervals, or fidelity values throw
 `std::invalid_argument` before any request.
 
-## CLOB changes of December 14, 2026 (unreleased)
+### CLOB changes of December 14, 2026
 
 Source compatible except for braced `get_open_orders` calls (below).
 `ClobClient` gained a member, so rebuild consumers.
@@ -57,7 +74,7 @@ Source compatible except for braced `get_open_orders` calls (below).
   NEX a `FAILED` fill can still be confirmed later, so check `get_trade` before
   treating a `TransactionFailed` settlement as final.
 
-## Data API and Gamma additions of December 2026 (unreleased)
+### Data API and Gamma additions of December 2026
 
 Source compatible, but `DataPosition` and `DataResolution` gained members, so
 rebuild everything that includes the headers.
@@ -71,7 +88,7 @@ rebuild everything that includes the headers.
   resolve through UMA, and stays unset for other rows.
 - `GammaClient::market_clarifications_pager` reads `GET /market-clarifications`.
 
-## Latency and order concurrency (unreleased)
+### Latency and order concurrency
 
 Source compatible, but `WebSocketOptions`, `Config`, and `ClobClient` gained
 members, so rebuild everything that includes the headers.
