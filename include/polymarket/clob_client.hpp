@@ -23,6 +23,7 @@
 namespace polymarket::detail
 {
     class OrderLanes;
+    class OrderHeartbeats;
 }
 
 namespace polymarket
@@ -215,6 +216,40 @@ namespace polymarket
         bool cancel_all();
         bool cancel_market_orders(const std::string &condition_id);
 
+        // Order-safety heartbeats (POST /v1/heartbeats). Unrelated to
+        // start_heartbeat(), which only keeps HTTP connections warm.
+        //
+        // The first accepted heartbeat arms a server deadline: once 10 s pass
+        // without another accepted one, the server tries to cancel every open
+        // order of this API key, across markets and processes. Send one every
+        // 5 s. There is no disarm: stopping, a failed send, or destroying the
+        // client leaves the deadline active, so cancel and verify the orders
+        // you mean to remove first. Use one sender per API key.
+        //
+        // Sends one heartbeat carrying the ID the last accepted one returned
+        // (empty at first) and keeps the new ID. Sends never overlap. An ID
+        // mismatch fails with ApiResponse, http_status 400, message
+        // "Invalid Heartbeat ID" and retryable set; the client then holds the
+        // ID the server expects, so the next call can succeed. A failed send
+        // does not refresh the deadline, and a lost response does not prove
+        // the server rejected it.
+        Result<OrderHeartbeat> send_order_heartbeat();
+        // ID the next heartbeat will carry.
+        std::string order_heartbeat_id() const;
+        // Sends a heartbeat now and then every `interval` from a background
+        // thread over the dedicated order connection, retrying an ID mismatch
+        // once right away. Each failure goes to `on_error` on that thread, and a
+        // server retry_after_seconds delays the next send. Restarts a running
+        // loop. Returns false when not authenticated; throws
+        // std::invalid_argument for a non-positive interval. Keep the interval
+        // well below the 10 s deadline. Do not destroy the client from on_error.
+        bool start_order_heartbeats(std::chrono::milliseconds interval = std::chrono::seconds(5),
+                                    std::function<void(const SdkError &)> on_error = {});
+        // Stops sending; on_error does not run after it returns. May be called
+        // from on_error. Does not disarm the server deadline.
+        void stop_order_heartbeats();
+        bool order_heartbeats_running() const;
+
         // Order queries
         std::optional<OpenOrder> get_order(const std::string &order_id);
         Result<std::optional<OpenOrder>> get_order_result(const std::string &order_id);
@@ -386,7 +421,8 @@ namespace polymarket
         bool warm_connection();
 
         // Start background heartbeat on both connections (default: 25s interval)
-        // This prevents the server from closing the keep-alive connections
+        // This prevents the server from closing the keep-alive connections.
+        // It is not an order-safety heartbeat; see start_order_heartbeats().
         void start_heartbeat(long interval_seconds = 25)
         {
             http_.start_heartbeat(interval_seconds);
@@ -532,6 +568,10 @@ namespace polymarket
             const std::string &json, const std::string &expected_asset_id = {});
         OrderResponse parse_order_response(const std::string &json);
         std::vector<OpenOrder> parse_open_orders(const std::string &json);
+
+        // Declared last so it is destroyed first, while the transport and
+        // credentials its loop uses are still alive.
+        std::unique_ptr<detail::OrderHeartbeats> order_heartbeats_;
     };
 
 } // namespace polymarket

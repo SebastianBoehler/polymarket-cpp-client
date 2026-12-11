@@ -66,6 +66,13 @@ namespace polymarket
         std::string asset_id; // token or position ID; requires market
     };
 
+    // Acknowledgement of an accepted order-safety heartbeat
+    // (ClobClient::send_order_heartbeat).
+    struct OrderHeartbeat
+    {
+        std::string heartbeat_id; // ID the next heartbeat must carry
+    };
+
     struct MakerOrder
     {
         std::string order_id;
