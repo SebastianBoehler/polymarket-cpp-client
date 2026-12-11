@@ -228,6 +228,11 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_data_portfolio_client PRIVATE polymarket::client)
     add_test(NAME test_data_portfolio_client COMMAND test_data_portfolio_client)
 
+    add_executable(test_data_positions_snapshot tests/test_data_positions_snapshot.cpp)
+    target_include_directories(test_data_positions_snapshot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_data_positions_snapshot PRIVATE polymarket::client)
+    add_test(NAME test_data_positions_snapshot COMMAND test_data_positions_snapshot)
+
     add_executable(test_data_analytics_parsing tests/test_data_analytics_parsing.cpp)
     target_include_directories(test_data_analytics_parsing PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_data_analytics_parsing PRIVATE polymarket::client)

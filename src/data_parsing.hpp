@@ -71,6 +71,9 @@ namespace polymarket::detail
     std::optional<DataUserStats> parse_data_user_stats(const std::string &body);
     DataPnlSeries parse_data_pnl_series(const std::string &body);
     DataUserVolume parse_data_user_volume(const std::string &body);
+    DataSnapshotPosition parse_data_snapshot_position(const json &item);
+    // One item: the page's positions and, on the first page, the summary.
+    Page<DataPositionsSnapshotPage> parse_data_positions_snapshot_page(const std::string &body);
 
     DataHolder parse_data_holder(const json &item);
     DataResolution parse_data_resolution(const json &item);

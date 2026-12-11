@@ -142,6 +142,16 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
                 if (position.condition_id.empty() || position.status.empty()) std::abort();
             }
         });
+    parse_or_reject(
+        [&]
+        {
+            const auto page = detail::parse_data_positions_snapshot_page(body);
+            if (page.items.size() != 1) std::abort();
+            for (const auto &position : page.items.front().positions)
+            {
+                if (position.asset_id.empty() || position.price_source.empty()) std::abort();
+            }
+        });
     parse_or_reject([&] { (void)detail::parse_data_portfolio_value(body); });
     parse_or_reject([&] { (void)detail::parse_data_user_stats(body); });
     parse_or_reject([&] { (void)detail::parse_data_pnl_series(body); });

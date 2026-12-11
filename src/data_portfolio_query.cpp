@@ -1,6 +1,8 @@
 #include "data_query.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <chrono>
 #include <stdexcept>
 #include <string>
 
@@ -17,6 +19,27 @@ namespace polymarket::detail
             if (characters > 200)
                 throw std::invalid_argument("title must contain at most 200 characters");
             return title;
+        }
+
+        // The first day of the snapshot history.
+        constexpr std::chrono::sys_days first_snapshot_day{std::chrono::year{2025} /
+                                                           std::chrono::December / 31};
+
+        std::chrono::sys_days calendar_day(const std::string &date)
+        {
+            bool digits = date.size() == 10 && date[4] == '-' && date[7] == '-';
+            for (std::size_t i = 0; digits && i < date.size(); ++i)
+                digits = i == 4 || i == 7 || std::isdigit(static_cast<unsigned char>(date[i]));
+            const auto number = [&](std::size_t at, std::size_t length)
+            { return static_cast<unsigned>(std::stoi(date.substr(at, length))); };
+            if (digits)
+            {
+                const std::chrono::year_month_day day{
+                    std::chrono::year{static_cast<int>(number(0, 4))},
+                    std::chrono::month{number(5, 2)}, std::chrono::day{number(8, 2)}};
+                if (day.ok()) return std::chrono::sys_days{day};
+            }
+            throw std::invalid_argument("date must be a YYYY-MM-DD calendar day");
         }
     } // namespace
 
@@ -62,6 +85,21 @@ namespace polymarket::detail
         query.add("sort_direction", filter.sort_direction);
         query.add("start", start);
         query.add("end", end);
+        return query.str();
+    }
+
+    std::string data_positions_snapshot_query(const std::string &user, const std::string &date,
+                                              std::int64_t now)
+    {
+        data_require_user(user);
+        const auto day = calendar_day(date);
+        const auto cut = std::chrono::sys_seconds{day + std::chrono::days{1}};
+        if (day < first_snapshot_day || cut.time_since_epoch().count() > now)
+            throw std::invalid_argument(
+                "date must be a closed UTC day from 2025-12-31 through yesterday");
+        QueryBuilder query;
+        query.add("user", user);
+        query.add("date", date);
         return query.str();
     }
 

@@ -60,6 +60,52 @@ namespace polymarket
         nlohmann::json raw;
     };
 
+    // One position held at the end of a UTC day. `price` is the payout when
+    // `price_source` is settlement, the last recorded market price (0 to 1)
+    // for mark, and `avg_price` for basis, which can exceed 1; `value` is
+    // size * price. `cost_basis` and `avg_price` include entry fees. `module`
+    // is the contract family: 0 ConditionalTokens, 1 and 2 Protocol V2 binary
+    // and neg-risk, 3 combo, 4 directional. Market text is empty for combos.
+    struct DataSnapshotPosition
+    {
+        std::string asset_id;     // asset, decimal token ID
+        std::string condition_id; // a combo condition ID for a combo; empty when unknown
+        int module{0};
+        std::string title;
+        std::string slug;
+        std::string event_slug;
+        std::string outcome; // Yes or No for a combo
+        double size{0.0};
+        double avg_price{0.0};
+        double cost_basis{0.0};
+        double price{0.0};
+        std::string price_source; // settlement, mark or basis
+        double value{0.0};
+        nlohmann::json raw;
+    };
+
+    // Totals of every position of the day, split by price source.
+    struct DataSnapshotSummary
+    {
+        std::string date;               // YYYY-MM-DD
+        std::int64_t cut{0};            // the next day at 00:00:00 UTC
+        std::int64_t closed_block{0};   // highest block of the day's recorded moves
+        std::int64_t position_count{0}; // positions
+        double cost_basis{0.0};
+        double value{0.0};
+        double settlement_value{0.0};
+        double mark_value{0.0};
+        double basis_value{0.0};
+        nlohmann::json raw;
+    };
+
+    // One page of an end-of-day snapshot; only the first page has `summary`.
+    struct DataPositionsSnapshotPage
+    {
+        std::optional<DataSnapshotSummary> summary;
+        std::vector<DataSnapshotPosition> positions;
+    };
+
     struct DataPortfolioValue
     {
         std::string wallet;

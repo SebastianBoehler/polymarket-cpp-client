@@ -47,6 +47,14 @@ namespace polymarket
         Paginator<DataPosition> positions_pager(const DataPositionFilter &filter,
                                                 std::size_t page_size = 100,
                                                 const PageRequest &resume = {});
+        // A wallet's positions at the end of the UTC `date` (YYYY-MM-DD), one
+        // item per page with the day's totals on the first. Days from
+        // 2025-12-31 through yesterday are served; yesterday's export can take
+        // about an hour after midnight UTC. The Data API allows one new walk
+        // per client every 30 seconds and answers a second with HTTP 429.
+        Paginator<DataPositionsSnapshotPage>
+        positions_snapshot_pager(const std::string &user, const std::string &date,
+                                 std::size_t page_size = 100, const PageRequest &resume = {});
         // Condition IDs follow DataPositionFilter's rules.
         Result<DataPortfolioValue>
         get_portfolio_value(const std::string &user,

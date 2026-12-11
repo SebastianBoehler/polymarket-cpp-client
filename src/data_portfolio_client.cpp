@@ -2,10 +2,24 @@
 #include "data_parsing.hpp"
 #include "data_query.hpp"
 
+#include <chrono>
 #include <string>
 
 namespace polymarket
 {
+    Paginator<DataPositionsSnapshotPage>
+    DataClient::positions_snapshot_pager(const std::string &user, const std::string &date,
+                                         std::size_t page_size, const PageRequest &resume)
+    {
+        const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+                             std::chrono::system_clock::now().time_since_epoch())
+                             .count();
+        return cursor_pager<DataPositionsSnapshotPage>(
+            "/v2/positions/snapshot", page_size, detail::data_max_page_size, resume,
+            [&] { return detail::data_positions_snapshot_query(user, date, now); },
+            detail::parse_data_positions_snapshot_page);
+    }
+
     Paginator<DataPosition> DataClient::positions_pager(const DataPositionFilter &filter,
                                                         std::size_t page_size,
                                                         const PageRequest &resume)
