@@ -81,8 +81,11 @@ namespace polymarket
 
     std::array<uint8_t, 32> keccak256(const std::string &data)
     {
-        std::vector<uint8_t> bytes(data.begin(), data.end());
-        return keccak256(bytes);
+        const auto hash =
+            ethash::keccak256(reinterpret_cast<const uint8_t *>(data.data()), data.size());
+        std::array<uint8_t, 32> result;
+        std::memcpy(result.data(), hash.bytes, 32);
+        return result;
     }
 
     std::string to_wei(double amount, int decimals, bool round_down)
@@ -168,6 +171,7 @@ namespace polymarket
     {
         std::lock_guard<std::mutex> lock(other.domain_cache_mutex_);
         domain_cache_ = std::move(other.domain_cache_);
+        v3_domain_cache_ = std::move(other.v3_domain_cache_);
     }
 
     OrderSigner &OrderSigner::operator=(OrderSigner &&other)
@@ -180,6 +184,7 @@ namespace polymarket
             chain_id_ = std::exchange(other.chain_id_, 0);
             secp256k1_ctx_ = std::move(other.secp256k1_ctx_);
             domain_cache_ = std::move(other.domain_cache_);
+            v3_domain_cache_ = std::move(other.v3_domain_cache_);
         }
         return *this;
     }
@@ -239,10 +244,10 @@ namespace polymarket
         uint8_t sig_serialized[64];
         int recid;
         secp256k1_ecdsa_recoverable_signature_serialize_compact(ctx, sig_serialized, &recid, &sig);
-        std::vector<uint8_t> signature(65);
-        std::memcpy(signature.data(), sig_serialized, 64);
+        uint8_t signature[65];
+        std::memcpy(signature, sig_serialized, 64);
         signature[64] = static_cast<uint8_t>(recid + 27);
-        return to_hex(signature);
+        return prefixed_hex(signature, sizeof(signature));
     }
 
 } // namespace polymarket

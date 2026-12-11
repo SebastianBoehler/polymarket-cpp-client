@@ -114,6 +114,21 @@ namespace polymarket::detail
             context.token_ids = binary_ids(string_sequence(market, "positionIds", wanted), "positionIds", wanted);
             context.position_token_contract = contracts.position_manager;
             context.operator_contract = contracts.protocol_v2_router;
+            if (market.contains("resolutionStatus") && !market.at("resolutionStatus").is_null())
+            {
+                const auto &status = market.at("resolutionStatus");
+                try
+                {
+                    if (!status.is_string())
+                        throw std::invalid_argument("resolutionStatus is not a string");
+                    context.resolution_status =
+                        v2_resolution_status_from_string(status.get<std::string>());
+                }
+                catch (const std::invalid_argument &error)
+                {
+                    unexpected_market(wanted, error.what());
+                }
+            }
             (void)v2_condition_id_bytes31(wanted);
             return context;
         }

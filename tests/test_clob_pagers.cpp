@@ -147,7 +147,7 @@ namespace clob_test
                          "exhausted trades pager must hold the end cursor");
         }
 
-        bool test_positions_pager_offsets_and_address()
+        bool test_positions_pager_cursors_and_address()
         {
             LocalServer server;
             ClobClient client(local_environment(server.url()));
@@ -156,11 +156,15 @@ namespace clob_test
                                           missing.error().code == SdkErrorCode::InvalidArgument &&
                                           server.requests().empty();
 
-            server.enqueue(R"([])");
-            server.enqueue(R"([])");
-            server.enqueue(R"([])");
+            const std::string empty_page =
+                R"({"data":[],"pagination":{"has_more":false,"next_cursor":null}})";
+            server.enqueue(empty_page);
+            server.enqueue(empty_page);
+            server.enqueue(empty_page);
             const std::string user = "0x1111111111111111111111111111111111111111";
-            auto all = client.positions_pager(user, 500).collect();
+            PageRequest resume;
+            resume.cursor = "c+1";
+            auto all = client.positions_pager(user, resume).collect();
             (void)client.redeemable_positions_pager(user).collect();
             (void)client.mergeable_positions_pager(user).collect();
             const auto requests = server.requests();
@@ -168,13 +172,14 @@ namespace clob_test
                          "positions pager must reject a missing address before any request") &&
                    check(all.ok() && all.value().empty(),
                          "positions pager must load an empty page") &&
-                   check(requests.size() == 3 && requests[0].target == "/positions?user=" + user +
-                                                                           "&limit=500&offset=500",
-                         "positions pager must start at start_offset") &&
-                   check(requests[1].target == "/positions?user=" + user +
-                                                   "&redeemable=true&limit=500&offset=0" &&
+                   check(requests.size() == 3 &&
+                             requests[0].target ==
+                                 "/v2/positions?user=" + user + "&limit=1000&cursor=c%2B1",
+                         "positions pager must resume from the saved cursor") &&
+                   check(requests[1].target ==
+                                 "/v2/positions?user=" + user + "&status=REDEEMABLE&limit=1000" &&
                              requests[2].target ==
-                                 "/positions?user=" + user + "&mergeable=true&limit=500&offset=0",
+                                 "/v2/positions?user=" + user + "&status=MERGEABLE&limit=1000",
                          "position pager variants must keep their filters");
         }
     } // namespace
@@ -187,7 +192,7 @@ int main()
         test_markets_pager_follows_cursor() && test_market_pager_variants_and_resume() &&
         test_markets_pager_reports_http_failure() && test_open_orders_pager_signs_and_resumes() &&
         test_authenticated_pagers_require_credentials() && test_trades_pager_follows_cursor() &&
-        test_positions_pager_offsets_and_address();
+        test_positions_pager_cursors_and_address();
     if (!passed) return 1;
     std::cout << "test_clob_pagers passed\n";
     return 0;

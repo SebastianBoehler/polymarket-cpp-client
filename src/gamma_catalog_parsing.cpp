@@ -4,7 +4,8 @@
 #include <string>
 #include <utility>
 
-// Field names follow py-sdk models/gamma/tag.py, series.py and common.py.
+// Field names follow py-sdk models/gamma/tag.py, series.py, common.py and
+// clarification.py.
 namespace polymarket::detail
 {
     namespace
@@ -70,6 +71,34 @@ namespace polymarket::detail
             team.updated_at = field_string(item, "updatedAt");
             team.raw = item;
             return team;
+        }
+
+        GammaMarketClarification parse_clarification(const json &item)
+        {
+            GammaMarketClarification clarification;
+            clarification.id = field_required_id(item, "id");
+            clarification.market_id = field_id(item, "marketId");
+            clarification.event_id = field_id(item, "eventId");
+            clarification.question_id = field_hex(item, "questionId");
+            clarification.content = field_string(item, "content");
+            clarification.state = field_string(item, "state");
+            const auto &state = clarification.state;
+            if (!state.empty() && state != "pending" && state != "queued" && state != "success" &&
+                state != "failed" && state != "cancelled")
+                throw std::invalid_argument(
+                    "Gamma field state must be pending, queued, success, failed or cancelled");
+            clarification.clear_book = field_bool(item, "clearBook");
+            clarification.notify_discord = field_bool(item, "notifyDiscord");
+            clarification.show_in_frontend = field_bool(item, "showInFrontend");
+            clarification.adapter_address = field_hex(item, "adapterAddress");
+            clarification.neg_risk_request_id = field_string(item, "negRiskRequestId");
+            clarification.tx_hash = field_hex(item, "txHash");
+            clarification.created_at = field_string(item, "createdAt");
+            clarification.queued_at = field_string(item, "queuedAt");
+            clarification.scheduled_for = field_string(item, "scheduledFor");
+            clarification.tx_timestamp = field_string(item, "txTimestamp");
+            clarification.raw = item;
+            return clarification;
         }
     } // namespace
 
@@ -143,5 +172,10 @@ namespace polymarket::detail
     std::vector<GammaTeam> parse_gamma_teams(const std::string &body)
     {
         return parse_array(body, "teams", parse_team);
+    }
+
+    std::vector<GammaMarketClarification> parse_gamma_market_clarifications(const std::string &body)
+    {
+        return parse_array(body, "market clarifications", parse_clarification);
     }
 } // namespace polymarket::detail

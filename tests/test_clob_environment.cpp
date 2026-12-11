@@ -45,7 +45,7 @@ namespace clob_test
         clob.enqueue("1722510000");
         clob.enqueue("1722510000");
         const bool warmed = client.warm_connection();
-        data.enqueue("[]");
+        data.enqueue(R"({"data":[],"pagination":{"has_more":false,"next_cursor":null}})");
         const auto positions = client.get_positions(wallet);
         const auto clob_requests = clob.requests();
         const auto data_requests = data.requests();
@@ -54,7 +54,7 @@ namespace clob_test
                          clob_requests[1].target == "/time",
                      "CLOB requests must use Environment.clob_url") &&
                check(positions.empty() && data_requests.size() == 1 &&
-                         data_requests[0].target.rfind("/positions?", 0) == 0,
+                         data_requests[0].target.rfind("/v2/positions?", 0) == 0,
                      "Data API requests must use Environment.data_url") &&
                check(client.get_exchange_address() == environment.contracts.standard_exchange &&
                          client.get_neg_risk_exchange_address() ==

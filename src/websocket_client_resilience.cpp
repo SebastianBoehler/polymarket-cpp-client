@@ -30,6 +30,8 @@ namespace polymarket::detail
             throw std::invalid_argument("WebSocket ping interval must be positive");
         if (options.message_queue_limit == 0)
             throw std::invalid_argument("WebSocket message queue limit must be positive");
+        if (options.max_connection_age_ms > 0 && options.max_connection_age_ms < 1000)
+            throw std::invalid_argument("WebSocket max connection age must be at least 1000 ms");
         if (options.server_ping_message.empty() != options.server_ping_reply.empty())
             throw std::invalid_argument(
                 "WebSocket server ping message and reply must be set together");
@@ -138,60 +140,10 @@ namespace polymarket::detail
 
     WebSocketStats WebSocketClientState::stats() const
     {
-        return {messages_received_.load(), bytes_received_.load(), reconnects_.load(),
-                message_queue_->dropped(), parse_errors_.load(),   last_message_time_ns_.load(),
-                callback_errors_.load(),   idle_timeouts_.load()};
-    }
-
-    void WebSocketClientState::start_message_worker()
-    {
-        if (worker_running_.load())
-        {
-            return;
-        }
-        if (message_worker_.joinable())
-        {
-            message_worker_.join();
-            message_queue_->reset(options_.message_queue_limit);
-        }
-
-        worker_running_.store(true);
-        auto self = shared_from_this();
-        message_worker_ = std::thread(
-            [self]
-            {
-                const auto idle_timeout = std::chrono::milliseconds(self->options_.idle_timeout_ms);
-                const auto check_every = std::clamp(idle_timeout / 4, std::chrono::milliseconds(10),
-                                                    std::chrono::milliseconds(1000));
-                while (self->worker_running_.load())
-                {
-                    auto message = idle_timeout.count() > 0
-                                       ? self->message_queue_->pop_for(check_every)
-                                       : self->message_queue_->pop();
-                    if (message)
-                    {
-                        self->dispatch_message(message->payload, message->generation);
-                        continue;
-                    }
-                    if (self->message_queue_->closed()) break;
-                    self->check_idle(idle_timeout);
-                }
-            });
-    }
-
-    void WebSocketClientState::check_idle(std::chrono::milliseconds idle_timeout)
-    {
-        if (state_.load() != WsState::CONNECTED) return;
-        const auto last_activity = last_activity_ns_.load();
-        const auto now = now_ns();
-        if (now < last_activity ||
-            now - last_activity <
-                static_cast<uint64_t>(
-                    std::chrono::duration_cast<std::chrono::nanoseconds>(idle_timeout).count()))
-            return;
-        last_activity_ns_.store(now_ns());
-        idle_timeouts_++;
-        request_resnapshot("no WebSocket frame within the idle timeout; reconnecting");
+        return {
+            messages_received_.load(), bytes_received_.load(), reconnects_.load(),
+            message_queue_->dropped(), parse_errors_.load(),   last_message_time_ns_.load(),
+            callback_errors_.load(),   idle_timeouts_.load(),  connection_age_reconnects_.load()};
     }
 
     void WebSocketClientState::request_message_worker_stop()
@@ -225,7 +177,25 @@ namespace polymarket::detail
         }
     }
 
+    void WebSocketClientState::dispatch_inline(const std::string &message)
+    {
+        // Same admission as the queue: frames after a gap wait for the
+        // resnapshot, and a stopped worker means the client is stopping.
+        if (resnapshot_pending_.load())
+        {
+            message_queue_->record_drop();
+            return;
+        }
+        if (!worker_running_.load()) return;
+        dispatch_message(message, stream_generation_.load());
+    }
+
     void WebSocketClientState::request_resnapshot(const std::string &reason)
+    {
+        restart_connection(ix::WebSocketCloseConstants::kInternalErrorCode, reason);
+    }
+
+    void WebSocketClientState::restart_connection(uint16_t close_code, const std::string &reason)
     {
         if (transport_stop_pending_.load()) return;
         if (resnapshot_pending_.exchange(true)) return;
@@ -235,7 +205,7 @@ namespace polymarket::detail
         std::lock_guard<std::mutex> lock(lifecycle_mutex_);
         if (transport_stop_pending_.load()) return;
         if (!options_.reconnect_enabled) ws_.enableAutomaticReconnection();
-        ws_.close(ix::WebSocketCloseConstants::kInternalErrorCode, reason);
+        ws_.close(close_code, reason);
     }
 
     void WebSocketClientState::dispatch_message(const std::string &message,

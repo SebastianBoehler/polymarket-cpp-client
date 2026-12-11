@@ -4,6 +4,7 @@
 #include <nlohmann/json.hpp>
 
 #include <iostream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -12,21 +13,62 @@ namespace
     using json = nlohmann::json;
     using namespace polymarket;
 
+    constexpr size_t page_limit = 1000;
+    const std::string first_path = "/v2/positions?user=0xuser&limit=1000";
+
+    // Row shape observed from GET /v2/positions on 2026-12-12 and documented
+    // by the Data API v2 Position schema.
     json position_item(size_t index)
     {
         return {
-            {"proxyWallet", "0x1111111111111111111111111111111111111111"},
-            {"asset", "asset-" + std::to_string(index)},
-            {"conditionId", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-            {"size", 12.5}, {"avgPrice", 0.4}, {"initialValue", 5.0},
-            {"currentValue", 7.5}, {"cashPnl", 2.5}, {"percentPnl", 50.0},
-            {"totalBought", 20.0}, {"realizedPnl", 1.25},
-            {"percentRealizedPnl", 6.25}, {"curPrice", 0.6},
-            {"redeemable", true}, {"mergeable", false}, {"title", "Title"},
-            {"slug", "market-slug"}, {"icon", "https://example.test/icon.png"},
-            {"eventSlug", "event-slug"}, {"outcome", "Yes"}, {"outcomeIndex", 0},
-            {"oppositeOutcome", "No"}, {"oppositeAsset", "opposite-token"},
-            {"endDate", "2026-08-01T00:00:00Z"}, {"negativeRisk", false}};
+            {"proxy_wallet", "0x1111111111111111111111111111111111111111"},
+            {"token_id", "token-" + std::to_string(index)},
+            {"condition_id", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+            {"current_size", 12.5},
+            {"avg_price", 0.4},
+            {"entry_cost_usdc", 5.0},
+            {"entry_fees_usdc", 0.05},
+            {"total_cost_usdc", 5.05},
+            {"current_price", 0.6},
+            {"current_value", 7.5},
+            {"total_size", 20.0},
+            {"realized_pnl", 1.25},
+            {"unrealized_pnl", 2.5},
+            {"total_pnl", 3.75},
+            {"percent_pnl", 50.0},
+            {"percent_realized_pnl", 6.25},
+            {"status", "OPEN"},
+            {"redeemable", true},
+            {"mergeable", false},
+            {"negative_risk", false},
+            {"archived", false},
+            {"title", "Title"},
+            {"slug", "market-slug"},
+            {"icon", "https://example.test/icon.png"},
+            {"event_id", "16125"},
+            {"event_slug", "event-slug"},
+            {"event_title", "Event"},
+            {"group_item_title", "Group"},
+            {"outcome", "Yes"},
+            {"outcome_index", 0},
+            {"opposite_outcome", "No"},
+            {"opposite_token_id", "opposite-token"},
+            {"end_date", "2026-08-01"},
+            {"last_event_at", 0},
+            {"first_entry_at", 0},
+            {"name", "trader"},
+            {"profile_image", ""},
+            {"verified", false}};
+    }
+
+    json page(json items, std::optional<std::string> next_cursor = std::nullopt)
+    {
+        return {{"data", std::move(items)},
+                {"pagination",
+                 {{"limit", page_limit},
+                  {"offset", 0},
+                  {"has_more", next_cursor.has_value()},
+                  {"next_cursor", next_cursor ? json(*next_cursor) : json(nullptr)}}}};
     }
 
     HttpResponse response_body(std::string body, long status = 200)
@@ -37,7 +79,7 @@ namespace
         return result;
     }
 
-    HttpResponse response(json body, long status = 200)
+    HttpResponse response(const json &body, long status = 200)
     {
         return response_body(body.dump(), status);
     }
@@ -49,153 +91,185 @@ namespace
         return condition;
     }
 
-    bool test_pagination_and_current_fields()
+    std::vector<Position> fetch_single(const json &body, long status = 200)
+    {
+        return detail::fetch_position_pages("0xuser", detail::PositionFilter::all,
+                                            [&](const std::string &)
+                                            { return response(body, status); });
+    }
+
+    bool test_cursor_pagination_and_field_mapping()
     {
         std::vector<std::string> paths;
-        size_t call = 0;
         const auto positions = detail::fetch_position_pages(
             "0xabc+/=", detail::PositionFilter::all,
             [&](const std::string &path)
             {
                 paths.push_back(path);
-                json page = json::array();
-                const size_t count = call++ == 0 ? 500 : 1;
+                json items = json::array();
+                const size_t count = paths.size() == 1 ? page_limit : 1;
                 for (size_t i = 0; i < count; ++i)
-                    page.push_back(position_item(i + (count == 1 ? 500 : 0)));
-                return response(std::move(page));
+                    items.push_back(position_item(i + (count == 1 ? page_limit : 0)));
+                if (paths.size() == 1) return response(page(std::move(items), "c+/="));
+                return response(page(std::move(items)));
             });
 
-        return check(paths.size() == 2, "positions must fetch a short terminal page") &&
-               check(paths[0] == "/positions?user=0xabc%2B%2F%3D&limit=500&offset=0" &&
-                         paths[1] == "/positions?user=0xabc%2B%2F%3D&limit=500&offset=500",
-                     "positions pagination query mismatch") &&
-               check(positions.size() == 501 && positions.back().asset == "asset-500",
+        const std::string first = "/v2/positions?user=0xabc%2B%2F%3D&limit=1000";
+        return check(paths.size() == 2, "positions must stop on a null next_cursor") &&
+               check(paths[0] == first && paths[1] == first + "&cursor=c%2B%2F%3D",
+                     "positions cursor query mismatch") &&
+               check(positions.size() == page_limit + 1 && positions.back().asset == "token-1000",
                      "positions pages must be combined") &&
-               check(positions[0].total_bought == 20.0 &&
-                         positions[0].realized_pnl == 1.25 &&
-                         positions[0].percent_realized_pnl == 6.25 &&
+               check(positions[0].proxy_wallet == "0x1111111111111111111111111111111111111111" &&
+                         positions[0].size == 12.5 && positions[0].avg_price == 0.4 &&
+                         positions[0].initial_value == 5.0 && positions[0].current_value == 7.5 &&
+                         positions[0].cash_pnl == 2.5 && positions[0].percent_pnl == 50.0 &&
+                         positions[0].total_bought == 20.0 && positions[0].realized_pnl == 1.25 &&
+                         positions[0].percent_realized_pnl == 6.25 && positions[0].cur_price == 0.6,
+                     "v2 numeric fields must map onto Position") &&
+               check(positions[0].redeemable && !positions[0].mergeable &&
+                         !positions[0].negative_risk && positions[0].title == "Title" &&
+                         positions[0].slug == "market-slug" &&
                          positions[0].icon == "https://example.test/icon.png" &&
-                         positions[0].event_slug == "event-slug" &&
-                         positions[0].opposite_outcome == "No",
-                     "current position fields must be retained");
+                         positions[0].event_slug == "event-slug" && positions[0].outcome == "Yes" &&
+                         positions[0].outcome_index == 0 && positions[0].opposite_outcome == "No" &&
+                         positions[0].opposite_asset == "opposite-token" &&
+                         positions[0].end_date == "2026-08-01",
+                     "v2 descriptive fields must map onto Position");
     }
 
-    bool test_native_filters()
+    bool test_status_filters_and_empty_last_page()
     {
         std::vector<std::string> paths;
         const auto fetch = [&](const std::string &path)
         {
             paths.push_back(path);
-            return response(json::array());
+            return response(page(json::array()));
         };
+        const auto all = detail::fetch_position_pages("0xuser", detail::PositionFilter::all, fetch);
         (void)detail::fetch_position_pages("0xuser", detail::PositionFilter::redeemable, fetch);
         (void)detail::fetch_position_pages("0xuser", detail::PositionFilter::mergeable, fetch);
-        return check(paths.size() == 2, "position filters must each issue one request") &&
-               check(paths[0] == "/positions?user=0xuser&redeemable=true&limit=500&offset=0",
-                     "redeemable positions must use the native query filter") &&
-               check(paths[1] == "/positions?user=0xuser&mergeable=true&limit=500&offset=0",
-                     "mergeable positions must use the native query filter");
+        return check(all.empty() && paths.size() == 3,
+                     "an empty last page must end each listing after one request") &&
+               check(paths[0] == first_path,
+                     "unfiltered positions must use the API default status") &&
+               check(paths[1] == "/v2/positions?user=0xuser&status=REDEEMABLE&limit=1000",
+                     "redeemable positions must use status=REDEEMABLE") &&
+               check(paths[2] == "/v2/positions?user=0xuser&status=MERGEABLE&limit=1000",
+                     "mergeable positions must use status=MERGEABLE");
     }
 
-    bool test_atomic_malformed_page()
+    bool test_atomic_malformed_later_page()
     {
         size_t call = 0;
         const auto positions = detail::fetch_position_pages(
             "0xuser", detail::PositionFilter::all,
             [&](const std::string &)
             {
-                json page = json::array();
-                if (call++ == 0)
-                {
-                    for (size_t i = 0; i < 500; ++i)
-                        page.push_back(position_item(i));
-                }
-                else
-                {
-                    auto malformed = position_item(500);
-                    malformed["icon"] = json::object();
-                    page.push_back(std::move(malformed));
-                }
-                return response(std::move(page));
+                if (call++ == 0) return response(page(json::array({position_item(0)}), "next"));
+                auto malformed = position_item(1);
+                malformed["icon"] = json::object();
+                return response(page(json::array({std::move(malformed)})));
             });
-        return check(positions.empty(),
+        return check(call == 2 && positions.empty(),
                      "a malformed later positions page must invalidate the whole result");
     }
 
-    bool test_all_current_fields_are_required()
+    bool test_failed_later_page_discards_result()
     {
-        const std::vector<const char *> fields{
-            "proxyWallet", "asset", "conditionId", "size", "avgPrice",
-            "initialValue", "currentValue", "cashPnl", "percentPnl",
-            "totalBought", "realizedPnl", "percentRealizedPnl", "curPrice",
-            "redeemable", "mergeable", "title", "slug", "icon", "eventSlug",
-            "outcome", "outcomeIndex", "oppositeOutcome", "oppositeAsset",
-            "endDate", "negativeRisk"};
-        for (const auto *field : fields)
-        {
-            auto malformed = position_item(0);
-            malformed.erase(field);
-            const auto positions = detail::fetch_position_pages(
-                "0xuser", detail::PositionFilter::all,
-                [&](const std::string &)
-                {
-                    return response(json::array({malformed}));
-                });
-            if (!positions.empty())
-                return check(false, "positions must require every current schema field");
-        }
-        return true;
-    }
-
-    bool rejects_position(json item)
-    {
+        size_t call = 0;
         const auto positions = detail::fetch_position_pages(
             "0xuser", detail::PositionFilter::all,
             [&](const std::string &)
             {
-                return response(json::array({std::move(item)}));
+                if (call++ == 0) return response(page(json::array({position_item(0)}), "next"));
+                return response(json{{"error", "rate limited"}}, 429);
             });
-        return positions.empty();
+        return check(call == 2 && positions.empty(),
+                     "a failed later positions page must invalidate the whole result");
     }
 
-    bool test_current_field_types_are_strict()
+    bool test_required_fields_and_strict_types()
     {
-        auto numeric_string = position_item(0);
-        numeric_string["totalBought"] = "20";
-        auto numeric_bool = position_item(0);
-        numeric_bool["redeemable"] = 1;
-        auto fractional_index = position_item(0);
-        fractional_index["outcomeIndex"] = 0.5;
-        auto object_title = position_item(0);
-        object_title["title"] = json::object();
-        return check(rejects_position(std::move(numeric_string)),
-                     "position numbers must be JSON numbers") &&
-               check(rejects_position(std::move(numeric_bool)),
-                     "position booleans must be JSON booleans") &&
-               check(rejects_position(std::move(fractional_index)),
-                     "position outcomeIndex must be an integer") &&
-               check(rejects_position(std::move(object_title)),
-                     "position text fields must be strings");
+        const std::vector<const char *> fields{
+            "proxy_wallet",  "token_id",        "condition_id",  "current_size",
+            "avg_price",     "entry_cost_usdc", "current_value", "unrealized_pnl",
+            "percent_pnl",   "total_size",      "realized_pnl",  "percent_realized_pnl",
+            "current_price", "redeemable",      "mergeable",     "negative_risk"};
+        for (const auto *field : fields)
+        {
+            auto malformed = position_item(0);
+            malformed.erase(field);
+            if (!fetch_single(page(json::array({malformed}))).empty())
+                return check(false, "positions must require identity, amount, and flag fields");
+        }
+
+        std::vector<json> malformed(4, position_item(0));
+        malformed[0]["current_value"] = "seven";
+        malformed[1]["redeemable"] = 1;
+        malformed[2]["outcome_index"] = 0.5;
+        malformed[3]["token_id"] = nullptr;
+        for (const auto &item : malformed)
+            if (!fetch_single(page(json::array({item}))).empty())
+                return check(false,
+                             "position money, flags, index, and identity must be strictly typed");
+        return true;
     }
 
-    bool test_documented_offset_bound()
+    bool test_nullable_descriptive_fields()
     {
-        json full_page = json::array();
-        for (size_t i = 0; i < 500; ++i)
-            full_page.push_back(position_item(i));
-        const std::string body = full_page.dump();
+        auto item = position_item(0);
+        for (const auto *field : {"title", "slug", "icon", "event_slug", "outcome",
+                                  "opposite_outcome", "opposite_token_id", "end_date"})
+            item[field] = nullptr;
+        item["outcome_index"] = nullptr;
+        const auto positions = fetch_single(page(json::array({item})));
+        return check(positions.size() == 1 && positions[0].title.empty() &&
+                         positions[0].opposite_asset.empty() && positions[0].end_date.empty() &&
+                         positions[0].outcome_index == 999,
+                     "null descriptive fields must map to empty text and an unlabeled index");
+    }
+
+    bool test_envelope_contract()
+    {
+        auto has_more_without_cursor = page(json::array());
+        has_more_without_cursor["pagination"]["has_more"] = true;
+        auto cursor_without_has_more = page(json::array(), "next");
+        cursor_without_has_more["pagination"]["has_more"] = false;
+        auto empty_cursor = page(json::array(), "");
+        auto missing_pagination = page(json::array({position_item(0)}));
+        missing_pagination.erase("pagination");
+        json oversized = json::array();
+        for (size_t i = 0; i <= page_limit; ++i)
+            oversized.push_back(position_item(i));
+        const json retired = {{"error", "Data API v1 has been retired"},
+                              {"migration", "https://data-api.polymarket.com/v2/"}};
+
+        return check(fetch_single(json::array({position_item(0)})).empty(),
+                     "the retired v1 bare-array shape must be rejected") &&
+               check(fetch_single(has_more_without_cursor).empty() &&
+                         fetch_single(cursor_without_has_more).empty() &&
+                         fetch_single(empty_cursor).empty(),
+                     "has_more and next_cursor must agree") &&
+               check(fetch_single(missing_pagination).empty(),
+                     "positions pages require pagination metadata") &&
+               check(fetch_single(page(std::move(oversized))).empty(),
+                     "positions pages must not exceed the requested limit") &&
+               check(fetch_single(retired, 410).empty(), "HTTP 410 must yield no positions");
+    }
+
+    bool test_cursor_cycle_fails_closed()
+    {
         std::vector<std::string> paths;
         const auto positions = detail::fetch_position_pages(
             "0xuser", detail::PositionFilter::all,
             [&](const std::string &path)
             {
                 paths.push_back(path);
-                return response_body(body);
+                return response(page(json::array({position_item(paths.size())}), "same"));
             });
-        return check(paths.size() == 21 && positions.size() == 10'500,
-                     "positions pagination must stop at the documented max offset") &&
-               check(paths.back() == "/positions?user=0xuser&limit=500&offset=10000",
-                     "positions pagination must never request an offset above 10000");
+        return check(positions.empty() && paths.size() == 2,
+                     "a repeated cursor must stop pagination and discard the result");
     }
 }
 
@@ -209,9 +283,11 @@ int main(int argc, char **argv)
                    ? 0
                    : 1;
     }
-    return test_pagination_and_current_fields() && test_native_filters() &&
-                   test_atomic_malformed_page() && test_all_current_fields_are_required() &&
-                   test_current_field_types_are_strict() && test_documented_offset_bound()
+    return test_cursor_pagination_and_field_mapping() &&
+                   test_status_filters_and_empty_last_page() &&
+                   test_atomic_malformed_later_page() && test_failed_later_page_discards_result() &&
+                   test_required_fields_and_strict_types() && test_nullable_descriptive_fields() &&
+                   test_envelope_contract() && test_cursor_cycle_fails_closed()
                ? 0
                : 1;
 }

@@ -22,6 +22,7 @@ namespace polymarket::detail
     std::string gamma_tag_list_query(const GammaTagFilter &filter);
     std::string gamma_series_list_query(const GammaSeriesFilter &filter);
     std::string gamma_team_list_query(const GammaTeamFilter &filter);
+    std::string gamma_market_clarification_query(const GammaMarketClarificationFilter &filter);
     std::string gamma_tag_lookup_query(const GammaTagLookupOptions &options);
     std::string gamma_related_tag_query(const GammaRelatedTagOptions &options);
     std::string gamma_related_tag_resource_query(const GammaRelatedTagResourceOptions &options);

@@ -203,6 +203,7 @@ namespace polymarket
         state.minimum_tick_size = market.minimum_tick_size;
         state.end_time_ms = market.end_time_ms;
         state.neg_risk = market.neg_risk;
+        state.protocol = market.protocol;
         state.fees_enabled = market.fees_enabled;
         state.fee_rate = market.fee_rate;
         state.fee_exponent = market.fee_exponent;

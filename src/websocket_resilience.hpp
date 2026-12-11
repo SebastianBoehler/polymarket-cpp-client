@@ -8,6 +8,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace polymarket::detail
@@ -25,10 +26,20 @@ namespace polymarket::detail
         Closed
     };
 
+    // Market-feed sequencing (epoch, seq). Unsequenced data has no epoch.
+    // The epoch is kept as a 64-bit hash of its text to stay allocation-free.
+    struct StreamSequence
+    {
+        bool sequenced{false};
+        uint64_t epoch{0};
+        uint64_t seq{0};
+    };
+
     struct MarketPriceChange
     {
         bool bid{false};
         PriceLevel level;
+        StreamSequence sequence;
     };
 
     struct MarketBookEvent
@@ -38,6 +49,28 @@ namespace polymarket::detail
         std::vector<PriceLevel> bids;
         std::vector<PriceLevel> asks;
         std::vector<MarketPriceChange> changes;
+        StreamSequence sequence; // snapshots only
+    };
+
+    // Market-channel events other than book and price_change.
+    enum class MarketEventKind : unsigned char
+    {
+        Other,
+        BestBidAsk,
+        LastTradePrice,
+        TickSizeChange,
+        NewMarket,
+        MarketResolved
+    };
+
+    // One such event located in a frame: `json` is its object within the
+    // frame text, and `book_events_before` counts the book events that
+    // precede it, so callers can keep frame order.
+    struct MarketEventSpan
+    {
+        MarketEventKind kind{MarketEventKind::Other};
+        std::string_view json;
+        std::size_t book_events_before{0};
     };
 
     struct MarketTickSizeChange
@@ -73,11 +106,18 @@ namespace polymarket::detail
     };
 
     std::optional<TypedWebSocketMessage> parse_typed_message(const std::string &message);
-    std::string market_subscription_message(const std::vector<std::string> &asset_ids);
+    // custom_features requests best_bid_ask, new_market and market_resolved.
+    std::string market_subscription_message(const std::vector<std::string> &asset_ids,
+                                            bool custom_features = true);
     std::string market_subscription_update_message(const std::vector<std::string> &asset_ids,
-                                                   bool subscribe);
+                                                   bool subscribe, bool custom_features = true);
     bool reconnect_limit_reached(uint32_t retries, int max_reconnect_attempts);
     std::vector<MarketBookEvent> parse_market_book_events(const std::string &message);
+    // As parse_market_book_events, and also locates the other known event
+    // types in `others` (spans into `message`) without parsing their members.
+    std::vector<MarketBookEvent> parse_market_frame(const std::string &message,
+                                                    std::vector<MarketEventSpan> &others);
+    void apply_market_price_change(Orderbook &book, const MarketPriceChange &change);
     void apply_market_book_event(Orderbook &book,
                                  const MarketBookEvent &event,
                                  uint64_t received_ns);

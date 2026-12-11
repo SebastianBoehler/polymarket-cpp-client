@@ -75,6 +75,45 @@ namespace polymarket
         std::int64_t resolution_seconds{0};
     };
 
+    // A proposal on the current UMA request cycle. `price` is UMA's 1e18-scaled
+    // answer as reported.
+    struct DataUmaProposal
+    {
+        std::string proposer;
+        double price{0.0};
+        std::int64_t proposed_at{0};
+        std::int64_t expires_at{0}; // end of the challenge window
+        std::string transaction_hash;
+        std::int64_t log_index{0};
+    };
+
+    struct DataUmaDispute
+    {
+        std::string disputer;
+        std::int64_t disputed_at{0};
+        std::string transaction_hash;
+        std::int64_t log_index{0};
+    };
+
+    // The UMA Optimistic Oracle request behind a Protocol V2 market. `state` is
+    // requested, proposed, disputed or settled. Each dispute starts a new
+    // cycle (from 1): `proposal` and `dispute` describe the current cycle and
+    // the counts span every cycle. `settled_price` (1e18-scaled, as reported)
+    // is set once UMA settles.
+    struct DataResolutionUma
+    {
+        std::string state;
+        std::int64_t cycle{0};
+        std::int64_t requested_at{0};
+        std::string request_transaction_hash;
+        std::optional<std::int64_t> request_log_index;
+        std::optional<DataUmaProposal> proposal;
+        std::optional<DataUmaDispute> dispute;
+        std::int64_t proposal_count{0};
+        std::int64_t dispute_count{0};
+        std::optional<double> settled_price;
+    };
+
     // A market resolution. Times are Unix seconds. `status` is initialized,
     // posed, proposed, challenged, reproposed, disputed, active, arbitration
     // or resolved; `settlement_time_basis` is managed_proposal_expiration,
@@ -82,7 +121,12 @@ namespace polymarket
     // BINARY, INCREMENTAL_NEGRISK or ATOMIC_NEGRISK; `resolution_source` is
     // reported or derived; `reporter` is UMA_OO, CHAINLINK or EOA. Oracle
     // prices are as reported, with the oracle's "no price" (69) unset, and
-    // `payouts` are USDC per share for outcomes 0 and 1.
+    // `payouts` are USDC per share for outcomes 0 and 1. A Protocol V2 market
+    // resolving through UMA also has `question_id` (keccak256 of the request
+    // rules, for linking to UMA; the question_id filter does not accept it),
+    // the current request's `transaction_hash` and `log_index`, and `uma`;
+    // `status` changes only after UMA settles, and `was_disputed` counts UMA
+    // disputes too.
     struct DataResolution
     {
         std::string question_id;
@@ -107,6 +151,7 @@ namespace polymarket
         std::optional<bool> was_arbitrated;
         std::optional<std::int64_t> resolved_block;
         std::optional<std::int64_t> resolved_at;
+        std::optional<DataResolutionUma> uma;
         nlohmann::json raw;
     };
 

@@ -146,4 +146,14 @@ namespace polymarket
             [&] { return detail::gamma_team_list_query(filter); },
             detail::list_page<GammaTeam>(detail::parse_gamma_teams));
     }
+
+    Paginator<GammaMarketClarification>
+    GammaClient::market_clarifications_pager(const GammaMarketClarificationFilter &filter,
+                                             std::size_t page_size, const PageRequest &resume)
+    {
+        return offset_pager<GammaMarketClarification>(
+            "/market-clarifications", page_size, 100, unlimited_offset, resume,
+            [&] { return detail::gamma_market_clarification_query(filter); },
+            detail::list_page<GammaMarketClarification>(detail::parse_gamma_market_clarifications));
+    }
 } // namespace polymarket

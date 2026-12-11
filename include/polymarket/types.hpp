@@ -1,6 +1,8 @@
 #pragma once
 
 #include "polymarket/rate_limit.hpp"
+#include "polymarket/market_protocol.hpp"
+
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -104,6 +106,8 @@ namespace polymarket
         std::string market_slug;
         std::vector<Token> tokens;
         bool neg_risk{false};
+        MarketProtocol protocol{
+            MarketProtocol::Ctf}; // CLOB `version`; tokens are V2 position IDs for V2
         bool active{false};
         bool closed{false};
         double minimum_order_size{0.0};
@@ -151,6 +155,8 @@ namespace polymarket
         std::string condition_id;
         std::string token_yes;
         std::string token_no;
+        // Gamma `version`; token_yes/token_no are V2 position IDs for V2 markets.
+        MarketProtocol protocol{MarketProtocol::Ctf};
 
         // Orderbook state (non-atomic for copyability during fetch)
         double best_ask_yes{0.0};
@@ -193,6 +199,7 @@ namespace polymarket
         std::string condition_id;
         std::string token_yes;
         std::string token_no;
+        MarketProtocol protocol{MarketProtocol::Ctf};
 
         // Orderbook state (atomic for thread safety)
         std::atomic<double> best_ask_yes{0.0};
@@ -219,9 +226,11 @@ namespace polymarket
         LiveMarketState() = default;
 
         explicit LiveMarketState(const MarketState &m)
-            : slug(m.slug), title(m.title), symbol(m.symbol), condition_id(m.condition_id), token_yes(m.token_yes), token_no(m.token_no),
-              minimum_order_size(m.minimum_order_size), minimum_tick_size(m.minimum_tick_size), end_time_ms(m.end_time_ms),
-              neg_risk(m.neg_risk), fees_enabled(m.fees_enabled), fee_rate(m.fee_rate), fee_exponent(m.fee_exponent)
+            : slug(m.slug), title(m.title), symbol(m.symbol), condition_id(m.condition_id),
+              token_yes(m.token_yes), token_no(m.token_no), protocol(m.protocol),
+              minimum_order_size(m.minimum_order_size), minimum_tick_size(m.minimum_tick_size),
+              end_time_ms(m.end_time_ms), neg_risk(m.neg_risk), fees_enabled(m.fees_enabled),
+              fee_rate(m.fee_rate), fee_exponent(m.fee_exponent)
         {
             best_ask_yes.store(m.best_ask_yes);
             best_ask_no.store(m.best_ask_no);
@@ -273,6 +282,18 @@ namespace polymarket
         // Connection settings
         int ws_ping_interval_ms = 10000;
         int ws_connect_timeout_ms = 5000;
+        // Parse market frames on the socket thread (see
+        // WebSocketOptions::inline_dispatch). Lowest latency; callbacks
+        // then run on the socket thread and must stay short.
+        bool ws_inline_dispatch = false;
+        // Sends custom_feature_enabled with market subscriptions, which makes
+        // the server send best_bid_ask, new_market and market_resolved.
+        // new_market arrives for every new market; turn this off to keep
+        // those frames off a latency-sensitive book connection.
+        bool ws_custom_features = true;
+        // Reconnects each market and user WebSocket after this long (see
+        // WebSocketOptions::max_connection_age_ms); 0 disables.
+        uint32_t ws_max_connection_age_ms = 0;
         uint64_t max_book_age_ms = 2000;
         int http_timeout_ms = 5000;
         int max_markets = 50;

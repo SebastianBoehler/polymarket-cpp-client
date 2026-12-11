@@ -27,7 +27,8 @@ namespace
     PlaceLimitOrderParams limit_order(double price)
     {
         PlaceLimitOrderParams params;
-        params.token_id = "123";
+        params.token_id =
+            "39926098010176473883178941508521536385676922435672429737195379406348307705828";
         params.price = price;
         params.size = 10.0;
         params.side = OrderSide::BUY;
@@ -60,10 +61,17 @@ namespace
         const auto requests = server.requests();
 
         check(gtc && gtd, "limit orders must be accepted");
-        check(targets(requests) == std::vector<std::string>{"GET /tick-size?token_id=123",
-                                                            "GET /neg-risk?token_id=123",
-                                                            "POST /order", "POST /order"},
-              "limit orders must resolve metadata once and post each order");
+        check(
+            targets(requests) ==
+                std::vector<std::string>{
+                    "GET "
+                    "/tick-size?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/neg-risk?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "POST /order", "POST /order"},
+            "limit orders must resolve metadata once and post each order");
         if (requests.size() != 4) return;
 
         const auto gtc_body = nlohmann::json::parse(requests[2].body);
@@ -102,11 +110,25 @@ namespace
         check(refreshed.ok(), "a price on the refreshed grid must be accepted");
         check(!off_grid && off_grid.error().code == SdkErrorCode::InvalidArgument,
               "a price off the refreshed grid must be rejected");
-        check(targets(requests) ==
-                  std::vector<std::string>{
-                      "GET /tick-size?token_id=123", "GET /neg-risk?token_id=123", "POST /order",
-                      "GET /tick-size?token_id=123", "POST /order", "GET /tick-size?token_id=123"},
-              "off-grid prices must refetch only the tick, once, and never post");
+        check(
+            targets(requests) ==
+                std::vector<std::string>{
+                    "GET "
+                    "/tick-size?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/neg-risk?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "POST /order",
+                    "GET "
+                    "/tick-size?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "POST /order",
+                    "GET "
+                    "/tick-size?token_id="
+                    "3992609801017647388317894150852153638567692243567242973719537940634830770582"
+                    "8"},
+            "off-grid prices must refetch only the tick, once, and never post");
         if (requests.size() != 6 || requests[4].method != "POST") return;
         const auto body = nlohmann::json::parse(requests[4].body);
         check(body["order"]["makerAmount"] == "9650000",
@@ -117,11 +139,14 @@ namespace
     {
         clob_test::LocalServer server;
         auto client = clob_test::authenticated_client(server.url());
-        server.enqueue(R"({"asset_id":"123","tick_size":"0.03","bids":[],"asks":[]})");
-        const auto book = client.get_order_book("123");
+        server.enqueue(
+            R"({"asset_id":"39926098010176473883178941508521536385676922435672429737195379406348307705828","tick_size":"0.03","bids":[],"asks":[]})");
+        const auto book = client.get_order_book(
+            "39926098010176473883178941508521536385676922435672429737195379406348307705828");
 
         CreateOrderParams params;
-        params.token_id = "123";
+        params.token_id =
+            "39926098010176473883178941508521536385676922435672429737195379406348307705828";
         params.price = 0.51;
         params.size = 10.0;
         params.side = OrderSide::BUY;
@@ -134,9 +159,17 @@ namespace
 
         check(book.has_value() && resolved.ok() && explicit_tick.ok(),
               "an unsupported book tick must not block valid orders");
-        check(targets(requests) ==
-                  std::vector<std::string>{"GET /book?token_id=123", "GET /tick-size?token_id=123"},
-              "an unsupported book tick must not be cached");
+        check(
+            targets(requests) ==
+                std::vector<std::string>{
+                    "GET "
+                    "/book?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/tick-size?token_id="
+                    "3992609801017647388317894150852153638567692243567242973719537940634830770582"
+                    "8"},
+            "an unsupported book tick must not be cached");
     }
 
     void test_orders_use_their_own_connection()
@@ -172,7 +205,8 @@ namespace
         const auto cold = client.place_limit_order(params);
 
         server.enqueue(R"({"minimum_tick_size":"0.01"})");
-        (void)client.get_tick_size("123");
+        (void)client.get_tick_size(
+            "39926098010176473883178941508521536385676922435672429737195379406348307705828");
         params.tick_size = "0.001";
         params.price = 0.965;
         const auto finer = client.place_limit_order(params);
@@ -182,7 +216,10 @@ namespace
         check(!finer && finer.error().code == SdkErrorCode::InvalidArgument,
               "a caller tick finer than the cached minimum must be rejected");
         check(targets(requests) ==
-                  std::vector<std::string>{"POST /order", "GET /tick-size?token_id=123"},
+                  std::vector<std::string>{"POST /order", "GET "
+                                                          "/tick-size?token_id="
+                                                          "3992609801017647388317894150852153638567"
+                                                          "6922435672429737195379406348307705828"},
               "a caller tick must not trigger a tick lookup");
     }
 
@@ -263,7 +300,8 @@ namespace
             R"({"success":false,"orderID":"","status":"","errorMsg":"not enough balance"})");
         const auto rejected = client.place_limit_order(params);
         server.enqueue(R"({"error":"no tick"})", 500);
-        params.token_id = "456";
+        params.token_id =
+            "84586182553654676324128999229937144421794625234046892536021543616252589144969";
         const auto missing_tick = client.place_limit_order(params);
 
         check(!rejected && rejected.error().code == SdkErrorCode::ApiResponse &&

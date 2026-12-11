@@ -71,6 +71,13 @@ namespace polymarket::detail
             market.question = optional_string(item, "question");
             market.market_slug = optional_string(item, "market_slug");
             market.neg_risk = optional_bool(item, "neg_risk");
+            // Responses that predate Protocol V2 omit `version`; they are CTF markets.
+            if (item.contains("version") && !item["version"].is_null())
+            {
+                if (!item["version"].is_string())
+                    throw std::invalid_argument("market version must be a string");
+                market.protocol = market_protocol_from_version(item["version"].get<std::string>());
+            }
             market.active = optional_bool(item, "active");
             market.closed = optional_bool(item, "closed");
             if (item.contains("minimum_order_size"))

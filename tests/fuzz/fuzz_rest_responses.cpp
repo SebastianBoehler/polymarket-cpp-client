@@ -100,6 +100,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
     parse_or_reject([&] { (void)detail::parse_gamma_sports(body); });
     parse_or_reject([&] { (void)detail::parse_gamma_sports_market_types(body); });
     parse_or_reject([&] { (void)detail::parse_gamma_teams(body); });
+    parse_or_reject([&] { (void)detail::parse_gamma_market_clarifications(body); });
     parse_or_reject([&] { (void)detail::parse_gamma_comments(body); });
     parse_or_reject([&] { (void)detail::parse_gamma_comment_keyset_page(body); });
     parse_or_reject(
@@ -142,6 +143,16 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
                 if (position.condition_id.empty() || position.status.empty()) std::abort();
             }
         });
+    parse_or_reject(
+        [&]
+        {
+            const auto page = detail::parse_data_positions_snapshot_page(body);
+            if (page.items.size() != 1) std::abort();
+            for (const auto &position : page.items.front().positions)
+            {
+                if (position.asset_id.empty() || position.price_source.empty()) std::abort();
+            }
+        });
     parse_or_reject([&] { (void)detail::parse_data_portfolio_value(body); });
     parse_or_reject([&] { (void)detail::parse_data_user_stats(body); });
     parse_or_reject([&] { (void)detail::parse_data_pnl_series(body); });
@@ -163,6 +174,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
             for (const auto &resolution : detail::parse_data_resolutions(body))
             {
                 if (resolution.status.empty() || resolution.last_updated_at <= 0) std::abort();
+                if (resolution.uma && resolution.uma->state.empty()) std::abort();
             }
         });
     parse_or_reject([&] { (void)detail::parse_data_trader_leaderboard_page(body); });

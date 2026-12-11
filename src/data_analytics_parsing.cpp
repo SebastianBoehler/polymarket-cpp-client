@@ -5,7 +5,8 @@
 #include <string>
 #include <utility>
 
-// Field names and rules follow py-sdk models/data/analytics.py and resolutions.py.
+// Field names and rules follow py-sdk models/data/analytics.py and resolutions.py;
+// the UMA state follows the Data API v2 OpenAPI ResolutionUma schema.
 namespace polymarket::detail
 {
     namespace
@@ -50,6 +51,54 @@ namespace polymarket::detail
             if (!first || !second || !std::isfinite(*first) || !std::isfinite(*second))
                 throw_bad_field("payouts", "a pair of finite amounts");
             return std::pair{*first / 1e6, *second / 1e6};
+        }
+
+        const json *optional_object(const json &item, const char *key)
+        {
+            const auto *value = find_field(item, key);
+            if (value != nullptr && !value->is_object()) throw_bad_field(key, "an object");
+            return value;
+        }
+
+        DataUmaProposal parse_uma_proposal(const json &item)
+        {
+            DataUmaProposal proposal;
+            proposal.proposer = field_required_string(item, "proposer");
+            proposal.price = data_required_number(item, "price");
+            proposal.proposed_at = data_epoch_or_iso(item, "proposed_at");
+            proposal.expires_at = data_epoch_or_iso(item, "expires_at");
+            proposal.transaction_hash = field_required_string(item, "transaction_hash");
+            proposal.log_index = data_required_integer(item, "log_index");
+            return proposal;
+        }
+
+        DataUmaDispute parse_uma_dispute(const json &item)
+        {
+            DataUmaDispute dispute;
+            dispute.disputer = field_required_string(item, "disputer");
+            dispute.disputed_at = data_epoch_or_iso(item, "disputed_at");
+            dispute.transaction_hash = field_required_string(item, "transaction_hash");
+            dispute.log_index = data_required_integer(item, "log_index");
+            return dispute;
+        }
+
+        DataResolutionUma parse_uma(const json &item)
+        {
+            DataResolutionUma uma;
+            uma.state = data_choice(item, "state", {"requested", "proposed", "disputed", "settled"},
+                                    "requested, proposed, disputed or settled");
+            uma.cycle = data_required_integer(item, "cycle");
+            uma.requested_at = data_epoch_or_iso(item, "requested_at");
+            uma.request_transaction_hash = field_string(item, "request_transaction_hash");
+            uma.request_log_index = field_integer(item, "request_log_index");
+            if (const auto *proposal = optional_object(item, "proposal"))
+                uma.proposal = parse_uma_proposal(*proposal);
+            if (const auto *dispute = optional_object(item, "dispute"))
+                uma.dispute = parse_uma_dispute(*dispute);
+            uma.proposal_count = data_required_integer(item, "proposal_count");
+            uma.dispute_count = data_required_integer(item, "dispute_count");
+            uma.settled_price = field_number(item, "settled_price");
+            return uma;
         }
 
         DataAssetHolders parse_asset_holders(const json &item)
@@ -136,6 +185,7 @@ namespace polymarket::detail
         resolution.was_arbitrated = field_bool(item, "was_arbitrated");
         resolution.resolved_block = field_integer(item, "resolved_block");
         resolution.resolved_at = data_optional_epoch_or_iso(item, "resolved_at");
+        if (const auto *uma = optional_object(item, "uma")) resolution.uma = parse_uma(*uma);
         resolution.raw = item;
         return resolution;
     }

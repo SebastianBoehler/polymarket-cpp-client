@@ -21,36 +21,64 @@ Run individual benchmarks:
 ./build/benchmark_order_payload 100000
 ./build/benchmark_http_fixture 200
 ./build/benchmark_ws_parse 100000
+./build/benchmark_ws_dispatch 2000 100
+./build/benchmark_order_submit 2000
 ```
 
 Targets:
 
 - `benchmark_v2_signing`: signs a fixed V2 order with a real-length 77-digit
   token ID and deterministic salts.
-- `benchmark_order_payload`: serializes a fixed V2 order payload.
+- `benchmark_order_payload`: serializes a fixed V2 `POST /order` body two ways:
+  through a JSON DOM (`json_dom`) and with the library's direct writer
+  (`direct`). Both produce identical bytes.
 - `benchmark_http_fixture`: compares cold-client and warm-client GET requests
   against a local loopback HTTP fixture.
 - `benchmark_ws_parse`: parses and applies market WebSocket messages to a
   persistent book, the per-frame work `OrderbookManager` does. It reports one
   line per workload: a 100-level book snapshot, a 2-change `price_change`, and a
   2-level book. Identifiers have real lengths (66-77 characters), so string
-  copies are not hidden by small-string storage.
+  copies are not hidden by small-string storage. The `frame_` workloads use
+  `parse_market_frame`, which also locates non-book events as `OrderbookManager`
+  does. `best_bid_ask_skipped` measures a `best_bid_ask` frame with no callback
+  registered, and `best_bid_ask_typed` adds parsing it into `BestBidAsk`.
+- `benchmark_ws_dispatch`: sends book frames from a loopback WebSocket server
+  at a fixed interval (second argument, microseconds) and reports p50/p90/p99
+  delivery latency for a bare IXWebSocket client, `WebSocketClient` with its
+  dispatch queue, and `WebSocketClient` with `inline_dispatch`.
+- `benchmark_order_submit`: posts orders to a loopback HTTP fixture and reports
+  a bare libcurl POST, `post_order`, and `create_order` plus `post_order`, so
+  library overhead can be separated from transport and signing cost.
 
 ## Reference numbers
 
-Best of 7 runs, Release, Apple M4 Max, Apple clang 21:
+Best of 5 to 7 runs, Release, Apple M4 Max, Apple clang 21:
 
 | Workload                         | Before  | After   | Change |
 | -------------------------------- | ------- | ------- | ------ |
-| `ws_parse` 100-level book        | 53.7 µs | 28.7 µs | -47%   |
-| `ws_parse` 2-change price_change | 5.8 µs  | 3.4 µs  | -42%   |
-| `ws_parse` 2-level book          | 4.1 µs  | 2.4 µs  | -42%   |
-| `v2_signing`                     | 27.1 µs | 15.6 µs | -42%   |
+| `ws_parse` 100-level book        | 27.1 µs | 3.70 µs | -86%   |
+| `ws_parse` 2-change price_change | 3.17 µs | 0.41 µs | -87%   |
+| `ws_parse` 2-level book          | 2.24 µs | 0.26 µs | -89%   |
+| `v2_signing`                     | 15.0 µs | 13.3 µs | -11%   |
+| `order_payload`                  | 3.65 µs | 0.31 µs | -92%   |
 
-"Before" is `main` at `a15fbab`, measured with the same benchmark inputs. The gains come from
-parsing each frame once without copying the JSON DOM, reading numbers without
-string copies, emitting snapshots already in book order, encoding uint256 values
-without per-digit allocations, and hex-encoding with a lookup table.
+"Before" is `main` at `58b60dd` (v4.0.0), measured on the same machine with
+the same inputs.
+
+Market frames are now read by a strict single-pass scanner instead of a JSON
+DOM. It decodes plain decimals exactly without `strtod` and validates UTF-8 as
+it goes. Its output is checked against the previous parser on 40,000 mutated
+frames in `test_market_frame_parser`. Order bodies are written directly in the
+same byte order the DOM produced, and EIP-712 encoding uses fixed stack
+buffers. Signing time is now mostly the secp256k1 signature.
+
+The two transport benchmarks run over loopback and vary more between runs. On
+the same machine, `inline_dispatch` lowered p50 frame delivery by 3 to 10 µs
+against the queued mode, and `post_order` added 2 to 6 µs to a bare libcurl
+POST. Real exchange latency is dominated by the network round trip.
+
+Earlier history: `a15fbab` to `ef37a60` cut `ws_parse` from 53.7 µs to 28.7 µs
+(100-level book) and `v2_signing` from 27.1 µs to 15.6 µs.
 
 To compare branches, run each benchmark several times and keep the best result
 for each line, for example:

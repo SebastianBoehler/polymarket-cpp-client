@@ -151,18 +151,24 @@ set(POLYMARKET_CLIENT_SOURCES
     src/websocket_client.cpp
     src/websocket_client_resilience.cpp
     src/websocket_client_teardown.cpp
+    src/websocket_client_worker.cpp
     src/websocket_client_transport.cpp
     src/websocket_resilience.cpp
     src/websocket_market_data.cpp
+    src/market_frame_parser.cpp
+    src/market_event_parser.cpp
+    src/json_scan.cpp
     src/websocket_tunnel.cpp
     src/websocket_user_data.cpp
     src/market_fetcher.cpp
     src/market_discovery.cpp
+    src/market_protocol.cpp
     src/market_time.cpp
     src/orderbook.cpp
     src/orderbook_runtime.cpp
     src/orderbook_runtime_lifecycle.cpp
     src/orderbook_runtime_stream.cpp
+    src/orderbook_runtime_events.cpp
     src/orderbook_subscription.cpp
     src/orderbook_stream.cpp
     src/user_stream.cpp
@@ -185,6 +191,11 @@ set(POLYMARKET_CLIENT_SOURCES
     src/order_execution.cpp
     src/market_price.cpp
     src/market_price_client.cpp
+    src/order_payload.cpp
+    src/order_lanes.cpp
+    src/order_heartbeats.cpp
+    src/clob_order_concurrency.cpp
+    src/clob_order_heartbeats.cpp
     src/polymarket_events.cpp
     src/polymarket_contracts.cpp
     src/environment.cpp
@@ -214,6 +225,7 @@ set(POLYMARKET_CLIENT_SOURCES
     src/clob_parsing.cpp
     src/clob_position_pages.cpp
     src/clob_positions.cpp
+    src/clob_price_history.cpp
     src/clob_rewards_parsing.cpp
     src/clob_trade_parsing.cpp
     src/oracle_watcher.cpp

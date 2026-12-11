@@ -5,6 +5,7 @@
 #include <cmath>
 #include <functional>
 #include <iostream>
+#include <random>
 #include <string>
 
 using namespace polymarket;
@@ -260,6 +261,77 @@ int main()
         !expect_true("batch size", batch_payload.size() == 2) ||
         !expect_equal("batch second side", batch_payload[1]["order"]["side"], "SELL") ||
         !expect_equal("batch second type", batch_payload[1]["orderType"], "FAK"))
+    {
+        return 1;
+    }
+
+    // The direct writer must produce dump()'s exact bytes: the L2 signature
+    // covers the body, and the server sees the same canonical order.
+    std::mt19937 random(424242);
+    const std::string alphabet =
+        std::string("az09\"\\/\b\f\n\r\t\x01\x1f\x7f ") + "\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80";
+    const auto random_text = [&](std::size_t limit)
+    {
+        std::string text;
+        const auto size = random() % (limit + 1);
+        for (std::size_t index = 0; index < size; ++index)
+        {
+            const auto pick = random() % 21;
+            if (pick < 16)
+                text.push_back(alphabet[pick]);
+            else if (pick == 16)
+                text += "\xC3\xA9";
+            else if (pick == 17)
+                text += "\xE2\x82\xAC";
+            else
+                text += "\xF0\x9F\x98\x80";
+        }
+        return text;
+    };
+    std::vector<BatchOrderEntry> random_batch;
+    for (int round = 0; round < 2000; ++round)
+    {
+        auto order = sample_order(std::to_string(random() % 2 ? -static_cast<long long>(random())
+                                                              : static_cast<long long>(random())),
+                                  static_cast<int>(random() % 2));
+        order.maker = random_text(12);
+        order.token_id = random_text(80);
+        order.signature = random_text(40);
+        order.metadata = random_text(8);
+        order.signature_type = static_cast<int>(random() % 4);
+        const auto owner = random_text(10);
+        const auto type = random_text(4);
+        const bool post_only = random() % 2;
+        const bool defer_exec = random() % 2;
+        if (!expect_equal(
+                "direct payload matches dump()",
+                detail::order_payload_body(order, owner, type, post_only, defer_exec),
+                detail::order_payload_json(order, owner, type, post_only, defer_exec).dump()))
+        {
+            return 1;
+        }
+        if (random_batch.size() < 15) random_batch.push_back({order, OrderType::GTD});
+    }
+    const auto type_name = [](OrderType type) { return type == OrderType::GTD ? "GTD" : "GTC"; };
+    if (!expect_equal(
+            "direct batch payload matches dump()",
+            detail::batch_order_payload_body(random_batch, "owner-key", type_name),
+            detail::batch_order_payload_json(random_batch, "owner-key", type_name).dump()))
+    {
+        return 1;
+    }
+    auto invalid_utf8 = sample_order("1", 0);
+    invalid_utf8.signature = "\xC3";
+    bool rejected = false;
+    try
+    {
+        (void)detail::order_payload_body(invalid_utf8, "owner-key", "GTC");
+    }
+    catch (const std::exception &)
+    {
+        rejected = true;
+    }
+    if (!expect_true("invalid UTF-8 is rejected like dump()", rejected))
     {
         return 1;
     }

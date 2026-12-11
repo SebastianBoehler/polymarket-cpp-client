@@ -3,6 +3,93 @@
 Rebuild consumers against matching headers and libraries whenever you upgrade.
 Release notes for each version live in [`docs/releases/`](releases/).
 
+## Trading approvals (unreleased)
+
+`required_trading_approvals()` now also grants the CTF Neg Risk Adapter
+(`0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296`) a max pUSD allowance and
+ConditionalTokens operator approval, which the CLOB checks on orders in CTF
+neg-risk markets. Wallets set up with an earlier version report
+`is_fully_approved == false` until `setup_trading_approvals()` sends the two
+missing approvals.
+
+## Data API v2 (unreleased)
+
+Polymarket retired Data API v1 and the CLOB `/prices-history` route; both now
+return HTTP 410. `get_positions`, `get_redeemable_positions`, and
+`get_mergeable_positions` read `GET /v2/positions` and follow its cursors.
+`positions_pager`, `redeemable_positions_pager`, and
+`mergeable_positions_pager` now take a `PageRequest` to resume instead of an
+offset, because the v2 endpoint pages with cursors. The
+`Position` layout is unchanged: `asset` holds `token_id`, `size` holds
+`current_size`, `initial_value` holds `entry_cost_usdc`, `cash_pnl` holds
+`unrealized_pnl`, `total_bought` holds `total_size` (shares), and `cur_price`
+holds `current_price`. `end_date` is now `YYYY-MM-DD`, null descriptive fields
+become empty strings, and an unlabeled outcome reports `outcome_index` 999.
+
+`get_prices_history` reads `GET /v2/prices-history` from the Data API. Absolute
+windows are limited to 15 days. `fidelity` is still minutes but is sent as
+`bucket_seconds`; its default is now empty, letting the API choose a bucket,
+and the API's per-interval minimums apply (10 minutes for `max`, `all`, and
+`1m`; 5 for `1w`). Invalid tokens, windows, intervals, or fidelity values throw
+`std::invalid_argument` before any request.
+
+## CLOB changes of December 14, 2026 (unreleased)
+
+Source compatible except for braced `get_open_orders` calls (below).
+`ClobClient` gained a member, so rebuild consumers.
+
+- `GET /data/orders` now rejects `asset_id` without `market`. Filter by asset
+  with `get_open_orders_result(OpenOrderFilter{market, asset_id})` or the
+  matching `open_orders_pager` overload. An asset-only filter fails with
+  `InvalidArgument` before any request. Braced calls such as
+  `get_open_orders({})` or `get_open_orders({"0x..."})` are now ambiguous;
+  pass a `std::string` or no argument.
+- `associate_trades` and every `fee_rate_bps` field are deprecated but still
+  parsed. Track fills with `size_matched` and trades, and read fees from the
+  market fee schedule.
+- New opt-in order-safety heartbeats: `send_order_heartbeat`,
+  `start_order_heartbeats`, and `stop_order_heartbeats`. `start_heartbeat` is
+  unchanged and still only keeps HTTP connections warm.
+- `UserStream` treats a `Channel buffer full` close as a gap, whatever its close
+  code, and reconnects instead of reporting a credential rejection. Reconcile in
+  `on_stream_recovered` as before.
+- `TradeStatusTracker` no longer lets a late `FAILED` replace `CONFIRMED`. On
+  NEX a `FAILED` fill can still be confirmed later, so check `get_trade` before
+  treating a `TransactionFailed` settlement as final.
+
+## Data API and Gamma additions of December 2026 (unreleased)
+
+Source compatible, but `DataPosition` and `DataResolution` gained members, so
+rebuild everything that includes the headers.
+
+- `DataPosition` carries `event_title` and `group_item_title`, both empty when
+  unavailable. `DataPositionFilter::sort_by` accepts `AVG_PRICE`, except with a
+  user's `CLOSED` or `REDEEMABLE_LOST` positions, which fail with
+  `InvalidArgument` because the Data API answers them with HTTP 400.
+- `DataClient::positions_snapshot_pager` reads `GET /v2/positions/snapshot`.
+- `DataResolution::uma` holds the UMA request state of Protocol V2 markets that
+  resolve through UMA, and stays unset for other rows.
+- `GammaClient::market_clarifications_pager` reads `GET /market-clarifications`.
+
+## Latency and order concurrency (unreleased)
+
+Source compatible, but `WebSocketOptions`, `Config`, and `ClobClient` gained
+members, so rebuild everything that includes the headers.
+
+- `OrderbookManager` now honors the market feed's `epoch` and `seq` fields.
+  Stale snapshots and duplicate deltas are ignored. A sequence gap or epoch
+  change drops that book and requests a fresh snapshot, so expect brief
+  resnapshots where a feed skips messages. Unsequenced feeds behave as before.
+- Market frames are parsed strictly. Frames that repeat a field or carry a
+  malformed `epoch` or `seq` are counted as parse errors instead of being
+  applied.
+- `post_orders` accepts any number of orders and sends them in requests of at
+  most 15, the API limit. Previously, a longer list went out as one request,
+  which the API rejects.
+- New opt-ins: `WebSocketOptions::inline_dispatch`,
+  `Config::ws_inline_dispatch`, `ClobClient::set_order_connections`, and
+  `ClobClient::create_orders`. Defaults keep the previous threading behavior.
+
 ## v4
 
 The string-based `ClobClient` constructors now accept only chain 137. Code such

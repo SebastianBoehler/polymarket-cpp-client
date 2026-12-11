@@ -18,7 +18,7 @@ namespace
 
         auto results = all_approved();
         results[5] = word("5");  // exchange_v3 allowance below max
-        results[16] = word("0"); // position_manager -> auto_redeem_operator
+        results[18] = word("0"); // position_manager -> auto_redeem_operator
         expect_approval_reads(node, recipient, results);
         state = client.get_trading_approvals_state(recipient);
         check(!state.is_fully_approved && state.missing.erc20.size() == 1 &&
@@ -114,7 +114,7 @@ namespace
         auto results = all_approved();
         results[0] = word("0");
         results[4] = word("0");
-        results[14] = word("0");
+        results[16] = word("0");
         expect_approval_reads(node, kSafe, results);
         expect_rpc(node, "eth_chainId", "0x89");
         relayer.enqueue(nlohmann::json{{"address", kSafe}, {"nonce", "5"}}.dump());

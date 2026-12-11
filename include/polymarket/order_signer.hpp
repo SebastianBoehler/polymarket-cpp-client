@@ -1,5 +1,6 @@
 #pragma once
 
+#include "polymarket/market_protocol.hpp"
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -38,7 +39,9 @@ namespace polymarket
         std::string maker_amount; // Amount in wei (6 decimals for USDC)
         std::string taker_amount; // Amount in wei
         OrderSide side{OrderSide::BUY};
-        std::string fee_rate_bps; // Fee in basis points (usually "0")
+        // Deprecated: CLOB V2 orders carry no fee rate; fees are set at match
+        // time. Not signed or posted.
+        std::string fee_rate_bps;
         std::string nonce;        // Order nonce
         std::string signer;       // Address of the signer
         std::string expiration;   // Unix timestamp or "0" for no expiration
@@ -60,7 +63,7 @@ namespace polymarket
         std::string taker_amount;
         std::string expiration;
         std::string nonce;
-        std::string fee_rate_bps;
+        std::string fee_rate_bps; // Deprecated: not signed or posted (CLOB V2)
         int side{0};
         int signature_type{0};
         std::string timestamp;
@@ -91,9 +94,18 @@ namespace polymarket
         // Get the signer's address
         std::string address() const { return address_; }
 
-        // Create and sign an order
+        // Create and sign an order for a CTF market (EIP-712 domain version "2").
         SignedOrder sign_order(const OrderData &order, const std::string &exchange_address);
         SignedOrder sign_order_with_salt(const OrderData &order, const std::string &exchange_address, const std::string &salt);
+
+        // Sign for the given market protocol. MarketProtocol::V2 signs with
+        // domain version "3" for ExchangeV3 and requires a V2 position ID
+        // (see is_v2_position_id); MarketProtocol::Ctf matches the overloads above.
+        SignedOrder sign_order(const OrderData &order, const std::string &exchange_address,
+                               MarketProtocol protocol);
+        SignedOrder sign_order_with_salt(const OrderData &order,
+                                         const std::string &exchange_address,
+                                         const std::string &salt, MarketProtocol protocol);
 
         // Sign a message hash (returns 65-byte signature with v,r,s)
         std::string sign_hash(const std::array<uint8_t, 32> &hash);
@@ -162,7 +174,8 @@ namespace polymarket
         int chain_id_;
         std::unique_ptr<void, Secp256k1ContextDeleter> secp256k1_ctx_{nullptr};
         std::mutex domain_cache_mutex_;
-        std::unordered_map<std::string, std::array<uint8_t, 32>> domain_cache_;
+        std::unordered_map<std::string, std::array<uint8_t, 32>> domain_cache_;    // version "2"
+        std::unordered_map<std::string, std::array<uint8_t, 32>> v3_domain_cache_; // version "3"
 
         // Derive address from private key
         std::string derive_address();
@@ -170,7 +183,8 @@ namespace polymarket
         // EIP-712 encoding helpers
         std::array<uint8_t, 32> hash_domain(const std::string &name, const std::string &version,
                                             int chain_id, const std::string &verifying_contract);
-        std::array<uint8_t, 32> v2_domain_hash(const std::string &exchange_address);
+        std::array<uint8_t, 32> exchange_domain_hash(const std::string &exchange_address,
+                                                     MarketProtocol protocol);
         std::array<uint8_t, 32> hash_order_v2(const OrderData &order, const std::string &salt);
         std::array<uint8_t, 32> encode_eip712(const std::array<uint8_t, 32> &domain_hash,
                                               const std::array<uint8_t, 32> &struct_hash);

@@ -137,4 +137,53 @@ namespace user_stream_test
         }
         return passed;
     }
+
+    // NEX closes the user channel with "Channel buffer full" after a burst of
+    // events. Whatever the close code, the stream must reconnect, report the
+    // gap and the recovery, and must not treat it as a rejection.
+    bool buffer_full_tests(uint16_t close_code)
+    {
+        websocket_test::LocalWebSocketServer server;
+        Config config;
+        config.clob_user_ws_url = server.url();
+        config.ws_connect_timeout_ms = 1'000;
+        const auto credentials = test_credentials();
+        const auto subscription =
+            detail::user_subscription_message({false, {"cond-1"}}, credentials);
+
+        std::atomic<unsigned int> gaps{0};
+        std::atomic<unsigned int> recoveries{0};
+        std::atomic<unsigned int> errors{0};
+        std::atomic<unsigned int> orders{0};
+        bool passed = false;
+        {
+            UserStream stream(config, credentials);
+            stream.on_stream_gap([&gaps] { ++gaps; });
+            stream.on_stream_recovered([&recoveries] { ++recoveries; });
+            stream.on_error([&errors](const std::string &) { ++errors; });
+            stream.on_order([&orders](const UserOrderEvent &) { ++orders; });
+            stream.subscribe("cond-1");
+
+            passed = check(stream.connect(), "user stream connects") &&
+                     check(wait_until([&] { return recoveries.load() == 1; }),
+                           "connect reports recovery");
+            if (passed)
+            {
+                const auto gaps_before = gaps.load();
+                server.close_clients(close_code, "Channel buffer full");
+                passed = check(wait_until([&] { return recoveries.load() == 2; }, 5s),
+                               "a buffer-full close reconnects and reports recovery") &&
+                         check(gaps.load() > gaps_before, "a buffer-full close reports a gap") &&
+                         check(server.wait_for_message_count(subscription, 2, 2s),
+                               "the reconnect replays the subscription") &&
+                         check(errors.load() == 0 && !stream.authentication_failed(),
+                               "a buffer-full close is not a rejection") &&
+                         check(server.send_to_clients(order_message) &&
+                                   wait_until([&] { return orders.load() == 1; }),
+                               "events flow again after the reconnect");
+            }
+            stream.stop();
+        }
+        return passed;
+    }
 }

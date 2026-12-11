@@ -1,8 +1,10 @@
 #include "data_parsing.hpp"
 
 #include <cctype>
+#include <limits>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 // Field names and rules follow py-sdk models/data/portfolio.py and common.py.
 namespace polymarket::detail
@@ -31,6 +33,26 @@ namespace polymarket::detail
             const auto &data = data_envelope(body);
             if (!data.is_object()) throw std::invalid_argument("Data API data must be an object");
             return data;
+        }
+
+        DataSnapshotSummary parse_snapshot_summary(const json &item)
+        {
+            DataSnapshotSummary summary;
+            summary.date = calendar_date(item, "date");
+            if (summary.date.empty()) throw_bad_field("date", "a YYYY-MM-DD date");
+            summary.cut = data_epoch_or_iso(item, "cut");
+            summary.closed_block = data_required_integer(item, "closed_block");
+            summary.position_count = data_required_integer(item, "positions");
+            summary.cost_basis = data_required_number(item, "cost_basis");
+            summary.value = data_required_number(item, "value");
+            const auto *by_source = find_field(item, "value_by_source");
+            if (by_source == nullptr || !by_source->is_object())
+                throw_bad_field("value_by_source", "an object");
+            summary.settlement_value = data_required_number(*by_source, "settlement");
+            summary.mark_value = data_required_number(*by_source, "mark");
+            summary.basis_value = data_required_number(*by_source, "basis");
+            summary.raw = item;
+            return summary;
         }
     } // namespace
 
@@ -65,6 +87,8 @@ namespace polymarket::detail
         position.icon = field_string(item, "icon");
         position.event_slug = field_string(item, "event_slug");
         position.event_id = event_id(item, "event_id");
+        position.event_title = field_string(item, "event_title");
+        position.group_item_title = field_string(item, "group_item_title");
         position.outcome = field_string(item, "outcome");
         position.outcome_index = data_outcome_index(item, "outcome_index");
         position.opposite_outcome = field_string(item, "opposite_outcome");
@@ -76,6 +100,45 @@ namespace polymarket::detail
         position.profile_image = field_string(item, "profile_image");
         position.raw = item;
         return position;
+    }
+
+    DataSnapshotPosition parse_data_snapshot_position(const json &item)
+    {
+        DataSnapshotPosition position;
+        position.asset_id = field_required_string(item, "asset");
+        position.condition_id = field_hex(item, "condition_id");
+        const auto module = data_required_integer(item, "module");
+        if (module < 0 || module > std::numeric_limits<int>::max())
+            throw_bad_field("module", "a contract family");
+        position.module = static_cast<int>(module);
+        position.title = field_string(item, "title");
+        position.slug = field_string(item, "slug");
+        position.event_slug = field_string(item, "event_slug");
+        position.outcome = field_string(item, "outcome");
+        position.size = data_required_number(item, "size");
+        position.avg_price = data_required_number(item, "avg_price");
+        position.cost_basis = data_required_number(item, "cost_basis");
+        position.price = data_required_number(item, "price");
+        position.price_source = data_choice(item, "price_source", {"settlement", "mark", "basis"},
+                                            "settlement, mark or basis");
+        position.value = data_required_number(item, "value");
+        position.raw = item;
+        return position;
+    }
+
+    Page<DataPositionsSnapshotPage> parse_data_positions_snapshot_page(const std::string &body)
+    {
+        const auto parsed = json::parse(body);
+        Page<DataPositionsSnapshotPage> page;
+        const auto &items = data_page_items(parsed, page.next_cursor);
+        DataPositionsSnapshotPage snapshot;
+        if (const auto *summary = find_field(parsed, "summary"))
+            snapshot.summary = parse_snapshot_summary(*summary);
+        snapshot.positions.reserve(items.size());
+        for (const auto &item : items)
+            snapshot.positions.push_back(parse_data_snapshot_position(item));
+        page.items.push_back(std::move(snapshot));
+        return page;
     }
 
     DataPnlPoint parse_data_pnl_point(const json &item)

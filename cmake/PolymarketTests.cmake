@@ -35,6 +35,9 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     add_executable(test_environment tests/test_environment.cpp)
     target_link_libraries(test_environment PRIVATE polymarket::client)
     add_test(NAME test_environment COMMAND test_environment)
+    add_executable(test_market_protocol tests/test_market_protocol.cpp)
+    target_link_libraries(test_market_protocol PRIVATE polymarket::client)
+    add_test(NAME test_market_protocol COMMAND test_market_protocol)
 
     add_executable(test_position_client tests/test_position_client.cpp)
     target_include_directories(test_position_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -115,6 +118,10 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_order_signer_v2 PRIVATE polymarket::client)
     add_test(NAME test_order_signer_v2 COMMAND test_order_signer_v2)
 
+    add_executable(test_order_signer_protocol_v2 tests/test_order_signer_protocol_v2.cpp)
+    target_link_libraries(test_order_signer_protocol_v2 PRIVATE polymarket::client)
+    add_test(NAME test_order_signer_protocol_v2 COMMAND test_order_signer_protocol_v2)
+
     add_executable(test_http_client_transport tests/test_http_client_transport.cpp)
     target_link_libraries(test_http_client_transport PRIVATE polymarket::client)
     add_test(NAME test_http_client_transport COMMAND test_http_client_transport)
@@ -133,6 +140,7 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
         src/clob_order_contract_tests.cpp
         src/clob_order_numeric_contract_tests.cpp
         src/clob_pagination_contract_tests.cpp
+        src/clob_protocol_v2_contract_tests.cpp
     )
     target_link_libraries(test_clob_client_contracts PRIVATE polymarket::client)
     add_test(NAME test_clob_client_contracts COMMAND test_clob_client_contracts)
@@ -197,6 +205,11 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_gamma_catalog PRIVATE polymarket::client)
     add_test(NAME test_gamma_catalog COMMAND test_gamma_catalog)
 
+    add_executable(test_gamma_clarifications tests/test_gamma_clarifications.cpp)
+    target_include_directories(test_gamma_clarifications PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_gamma_clarifications PRIVATE polymarket::client)
+    add_test(NAME test_gamma_clarifications COMMAND test_gamma_clarifications)
+
     add_executable(test_gamma_social tests/test_gamma_social.cpp)
     target_include_directories(test_gamma_social PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_gamma_social PRIVATE polymarket::client)
@@ -220,6 +233,11 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_data_portfolio_client PRIVATE polymarket::client)
     add_test(NAME test_data_portfolio_client COMMAND test_data_portfolio_client)
 
+    add_executable(test_data_positions_snapshot tests/test_data_positions_snapshot.cpp)
+    target_include_directories(test_data_positions_snapshot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_data_positions_snapshot PRIVATE polymarket::client)
+    add_test(NAME test_data_positions_snapshot COMMAND test_data_positions_snapshot)
+
     add_executable(test_data_analytics_parsing tests/test_data_analytics_parsing.cpp)
     target_include_directories(test_data_analytics_parsing PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_data_analytics_parsing PRIVATE polymarket::client)
@@ -241,6 +259,10 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     add_executable(test_clob_pagers tests/test_clob_pagers.cpp)
     target_link_libraries(test_clob_pagers PRIVATE polymarket::client)
     add_test(NAME test_clob_pagers COMMAND test_clob_pagers)
+
+    add_executable(test_clob_open_order_filter tests/test_clob_open_order_filter.cpp)
+    target_link_libraries(test_clob_open_order_filter PRIVATE polymarket::client)
+    add_test(NAME test_clob_open_order_filter COMMAND test_clob_open_order_filter)
 
     add_executable(test_sdk_error tests/test_sdk_error.cpp)
     target_link_libraries(test_sdk_error PRIVATE polymarket::client)
@@ -269,6 +291,11 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_include_directories(test_websocket_heartbeat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_websocket_heartbeat PRIVATE polymarket::client)
     add_test(NAME test_websocket_heartbeat COMMAND test_websocket_heartbeat)
+
+    add_executable(test_websocket_connection_age tests/test_websocket_connection_age.cpp)
+    target_include_directories(test_websocket_connection_age PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_websocket_connection_age PRIVATE polymarket::client)
+    add_test(NAME test_websocket_connection_age COMMAND test_websocket_connection_age)
 
     add_executable(test_sports_parsing tests/test_sports_parsing.cpp)
     target_include_directories(test_sports_parsing PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -321,6 +348,29 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_link_libraries(test_orderbook_stream PRIVATE polymarket::client)
     add_test(NAME test_orderbook_stream COMMAND test_orderbook_stream)
 
+    add_executable(test_market_frame_parser tests/test_market_frame_parser.cpp)
+    target_include_directories(test_market_frame_parser PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_market_frame_parser PRIVATE polymarket::client nlohmann_json::nlohmann_json)
+    add_test(NAME test_market_frame_parser COMMAND test_market_frame_parser)
+
+    add_executable(test_market_events tests/test_market_events.cpp)
+    target_include_directories(test_market_events PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_market_events PRIVATE polymarket::client)
+    add_test(NAME test_market_events COMMAND test_market_events)
+
+    add_executable(test_clob_order_concurrency tests/test_clob_order_concurrency.cpp)
+    target_link_libraries(test_clob_order_concurrency PRIVATE polymarket::client nlohmann_json::nlohmann_json)
+    add_test(NAME test_clob_order_concurrency COMMAND test_clob_order_concurrency)
+
+    add_executable(test_clob_order_heartbeats tests/test_clob_order_heartbeats.cpp)
+    target_link_libraries(test_clob_order_heartbeats PRIVATE polymarket::client)
+    add_test(NAME test_clob_order_heartbeats COMMAND test_clob_order_heartbeats)
+
+    add_executable(test_market_feed_sequencing tests/test_market_feed_sequencing.cpp)
+    target_include_directories(test_market_feed_sequencing PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_market_feed_sequencing PRIVATE polymarket::client)
+    add_test(NAME test_market_feed_sequencing COMMAND test_market_feed_sequencing)
+
     add_executable(test_user_stream
         tests/test_user_stream.cpp
         tests/test_user_stream_connection.cpp
@@ -342,6 +392,13 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
         )
     endforeach()
 
+    add_executable(test_orderbook_market_events tests/test_orderbook_market_events.cpp)
+    target_include_directories(test_orderbook_market_events PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_link_libraries(test_orderbook_market_events PRIVATE polymarket::client)
+    add_test(NAME test_orderbook_market_events COMMAND test_orderbook_market_events)
+
     add_executable(test_arb_stream_admission tests/test_arb_stream_admission.cpp)
     target_include_directories(test_arb_stream_admission PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     target_link_libraries(test_arb_stream_admission PRIVATE polymarket::client)
@@ -361,6 +418,11 @@ if(POLYMARKET_CLIENT_BUILD_TESTS)
     target_include_directories(test_clob_positions PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_clob_positions PRIVATE polymarket::client)
     add_test(NAME test_clob_positions COMMAND test_clob_positions)
+
+    add_executable(test_clob_price_history tests/test_clob_price_history.cpp)
+    target_include_directories(test_clob_price_history PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_clob_price_history PRIVATE polymarket::client)
+    add_test(NAME test_clob_price_history COMMAND test_clob_price_history)
 
     add_test(
         NAME test_package_consumer

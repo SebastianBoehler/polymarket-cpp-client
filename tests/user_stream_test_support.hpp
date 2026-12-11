@@ -3,6 +3,7 @@
 #include "polymarket/user_stream.hpp"
 
 #include <chrono>
+#include <cstdint>
 #include <iostream>
 #include <thread>
 
@@ -46,4 +47,5 @@ namespace user_stream_test
     bool recovery_ordering_tests();
     bool delayed_handshake_tests();
     bool authentication_failure_tests(bool reject_during_run);
+    bool buffer_full_tests(uint16_t close_code);
 }

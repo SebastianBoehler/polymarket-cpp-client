@@ -66,6 +66,25 @@ namespace
                   near(closed.realized_pnl, 155819.9983),
               "recorded closed position must parse");
         check(open.raw.contains("percent_realized_pnl"), "position raw must keep the row");
+        check(open.event_title.empty() && open.group_item_title.empty(),
+              "rows without event titles must leave them empty");
+    }
+
+    void test_recorded_event_titles()
+    {
+        const auto page =
+            detail::parse_data_position_page(data_fixtures::data_position_titled_page);
+        check(page.items.size() == 2 && !page.next_cursor.empty(),
+              "recorded titled position page must parse with a cursor");
+        const auto &single = page.items.at(0);
+        check(single.event_title == "Rangers vs. Red Wings" && single.group_item_title.empty() &&
+                  single.condition_id.starts_with("0x0157ac35"),
+              "a single-market event must have an empty group item title");
+        const auto &grouped = page.items.at(1);
+        check(grouped.event_title == "Titans vs. Lions" &&
+                  grouped.group_item_title == "Spread -9.5" &&
+                  grouped.title == "Spread: Lions (-9.5)",
+              "a multi-market event must carry its event title and group item title");
     }
 
     void test_position_variants()
@@ -136,6 +155,7 @@ namespace
         expect_position_rejected("a non-hex condition", "condition_id", "abc");
         expect_position_rejected("a malformed end date", "end_date", "18/10/2026");
         expect_position_rejected("a fractional event ID", "event_id", 1.5);
+        expect_position_rejected("a numeric event title", "event_title", 7);
         expect_rejected("a value without data",
                         [] { (void)detail::parse_data_portfolio_value(R"({"value":1})"); });
         expect_rejected("a list value",
@@ -173,6 +193,7 @@ namespace
 int main()
 {
     test_recorded_positions();
+    test_recorded_event_titles();
     test_position_variants();
     test_portfolio_reads();
     test_malformed_input();

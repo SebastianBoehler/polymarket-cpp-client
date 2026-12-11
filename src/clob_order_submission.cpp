@@ -120,11 +120,9 @@ namespace polymarket
             return Result<OrderResponse>::failure(make_auth_error("Client not authenticated", "/order"));
         }
 
-        const auto body = detail::order_payload_json(order, api_creds_ ? api_creds_->api_key : "",
-                                                     serialized_type, post_only);
-        const std::string body_str = body.dump();
-        auto headers = get_l2_headers("POST", "/order", body_str);
-        auto response = order_http_.post("/order", body_str, headers);
+        const std::string body_str = detail::order_payload_body(
+            order, api_creds_ ? api_creds_->api_key : "", serialized_type, post_only);
+        auto response = order_request("POST", "/order", body_str);
         notify_rate_limit(response, RateLimitUpdate::Bucket::Order);
 
         if (!response.ok())
@@ -150,31 +148,25 @@ namespace polymarket
         return Result<OrderResponse>::success(parsed);
     }
 
-    std::vector<OrderResponse> ClobClient::post_orders(const std::vector<BatchOrderEntry> &orders)
+    std::vector<OrderResponse> ClobClient::post_order_batch(const BatchOrderEntry *orders,
+                                                            std::size_t count)
     {
         std::vector<OrderResponse> results;
-        if (orders.empty())
+        if (count == 0)
         {
             return results;
         }
 
-        const auto body = detail::batch_order_payload_json(
-            orders,
-            api_creds_ ? api_creds_->api_key : "",
-            [this](OrderType type)
-            {
-                return order_type_to_string(type);
-            });
-
-        const std::string body_str = body.dump();
-        auto headers = get_l2_headers("POST", "/orders", body_str);
-        auto response = order_http_.post("/orders", body_str, headers);
+        const std::string body_str = detail::batch_order_payload_body(
+            orders, count, api_creds_ ? api_creds_->api_key : "",
+            [this](OrderType type) { return order_type_to_string(type); });
+        auto response = order_request("POST", "/orders", body_str);
         notify_rate_limit(response, RateLimitUpdate::Bucket::Order);
 
         if (!response.ok())
         {
             const auto error = make_sdk_error(response, "/orders");
-            return failed_order_responses(orders.size(), error.message);
+            return failed_order_responses(count, error.message);
         }
 
         try
@@ -182,13 +174,12 @@ namespace polymarket
             auto response_json = json::parse(response.body);
             if (!response_json.is_array())
             {
-                return failed_order_responses(
-                    orders.size(), "Batch order response must be an array");
+                return failed_order_responses(count, "Batch order response must be an array");
             }
-            if (response_json.size() != orders.size())
+            if (response_json.size() != count)
             {
-                return failed_order_responses(
-                    orders.size(), "Batch order response count did not match request");
+                return failed_order_responses(count,
+                                              "Batch order response count did not match request");
             }
             for (const auto &item : response_json)
             {
@@ -206,8 +197,8 @@ namespace polymarket
         }
         catch (const std::exception &ex)
         {
-            return failed_order_responses(
-                orders.size(), std::string("Invalid batch order response: ") + ex.what());
+            return failed_order_responses(count, std::string("Invalid batch order response: ") +
+                                                     ex.what());
         }
 
         return results;
@@ -240,9 +231,7 @@ namespace polymarket
         body["orderID"] = order_id;
 
         const std::string body_str = body.dump();
-        auto headers = get_l2_headers("DELETE", "/order", body_str);
-
-        auto response = order_http_.del("/order", body_str, headers);
+        auto response = order_request("DELETE", "/order", body_str);
         notify_rate_limit(response, RateLimitUpdate::Bucket::Cancel);
         if (!response.ok())
         {
@@ -270,9 +259,7 @@ namespace polymarket
         const json body = order_ids;
 
         const std::string body_str = body.dump();
-        auto headers = get_l2_headers("DELETE", "/orders", body_str);
-
-        auto response = order_http_.del("/orders", body_str, headers);
+        auto response = order_request("DELETE", "/orders", body_str);
         notify_rate_limit(response, RateLimitUpdate::Bucket::Cancel);
         if (!response.ok()) return false;
         try
@@ -288,8 +275,7 @@ namespace polymarket
 
     bool ClobClient::cancel_all()
     {
-        auto headers = get_l2_headers("DELETE", "/cancel-all", "");
-        auto response = order_http_.del("/cancel-all", "", headers);
+        auto response = order_request("DELETE", "/cancel-all", "");
         notify_rate_limit(response, RateLimitUpdate::Bucket::Cancel);
         return confirms_bulk_cancellation(response);
     }
@@ -300,9 +286,7 @@ namespace polymarket
         body["market"] = condition_id;
 
         const std::string body_str = body.dump();
-        auto headers = get_l2_headers("DELETE", "/cancel-market-orders", body_str);
-
-        auto response = order_http_.del("/cancel-market-orders", body_str, headers);
+        auto response = order_request("DELETE", "/cancel-market-orders", body_str);
         notify_rate_limit(response, RateLimitUpdate::Bucket::Cancel);
         return confirms_bulk_cancellation(response);
     }

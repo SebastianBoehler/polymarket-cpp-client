@@ -2,6 +2,7 @@
 #include "clob_client_internal.hpp"
 #include "polymarket/market_fetcher.hpp"
 #include "polymarket/order_signer.hpp"
+#include "order_heartbeats.hpp"
 #include "order_signer_auth_internal.hpp"
 #include "polymarket/polymarket_contracts.hpp"
 
@@ -129,7 +130,8 @@ namespace polymarket
                            const std::optional<HttpClientOptions> &http_options)
         : environment_(std::move(environment)),
           funder_address_(private_key ? validated_funder(sig_type, funder_address) : std::string()),
-          sig_type_(private_key ? sig_type : SignatureType::EOA)
+          sig_type_(private_key ? sig_type : SignatureType::EOA),
+          order_heartbeats_(std::make_unique<detail::OrderHeartbeats>())
     {
         configure_transports(http_, order_http_, data_http_, environment_, http_options);
         if (!private_key) return;
@@ -210,7 +212,11 @@ namespace polymarket
     {
     }
 
-    ClobClient::~ClobClient() = default;
+    ClobClient::~ClobClient()
+    {
+        // Stop the loop before any member it uses is destroyed.
+        stop_order_heartbeats();
+    }
 
     std::string ClobClient::get_exchange_address() const
     {
@@ -220,6 +226,11 @@ namespace polymarket
     std::string ClobClient::get_neg_risk_exchange_address() const
     {
         return environment_.contracts.neg_risk_exchange;
+    }
+
+    std::string ClobClient::get_exchange_v3_address() const
+    {
+        return environment_.contracts.exchange_v3;
     }
 
     bool ClobClient::warm_connection()

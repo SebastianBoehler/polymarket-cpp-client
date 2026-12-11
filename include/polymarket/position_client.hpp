@@ -1,6 +1,7 @@
 #pragma once
 
 #include "polymarket/json_rpc_client.hpp"
+#include "polymarket/market_protocol.hpp"
 #include "polymarket/order_signer.hpp"
 #include "polymarket/polymarket_contracts.hpp"
 #include "polymarket/rate_limit.hpp"
@@ -125,12 +126,6 @@ namespace polymarket
         Waiter waiter_;
     };
 
-    enum class MarketProtocol
-    {
-        Ctf, // V1: ConditionalTokens via the pUSD collateral adapters
-        V2   // Protocol V2 router
-    };
-
     // How a market's binary positions are held and which contract operates on them.
     struct MarketPositionContext
     {
@@ -141,6 +136,9 @@ namespace polymarket
         std::array<std::string, 2> token_ids;  // [yes, no] ERC-1155 ids (decimal)
         std::string position_token_contract;   // ERC-1155 contract holding token_ids
         std::string operator_contract;         // collateral adapter (Ctf) or V2 router
+        // Gamma resolutionStatus of a V2 market; empty for CTF markets and
+        // when Gamma omits it.
+        std::optional<V2ResolutionStatus> resolution_status;
     };
 
     // A merge in merge_multiple_positions. amount is base units (6 decimals)

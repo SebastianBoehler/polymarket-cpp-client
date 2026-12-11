@@ -34,6 +34,8 @@ namespace polymarket
         std::string order_type;
         std::string maker_address;
         std::string order_owner;
+        // Deprecated by the CLOB (Dec 14, 2026): may be absent or empty even
+        // when the order filled. Use size_matched and trade events instead.
         std::vector<std::string> associate_trades;
         std::string outcome;
         std::string created_at;
@@ -42,6 +44,11 @@ namespace polymarket
     };
 
     // Trade lifecycle event (MATCHED, MINED, CONFIRMED, RETRYING, FAILED).
+    // On NEX a trade ID covers one settlement group, not one fill, and there
+    // is no MINED: trades go from MATCHED to CONFIRMED or FAILED, a FAILED can
+    // still be followed by CONFIRMED, and events can arrive out of order.
+    // Key state on the trade ID and ignore stages older than the latest seen
+    // (TradeStatusTracker does).
     struct UserTradeEvent
     {
         std::string id;
@@ -53,7 +60,7 @@ namespace polymarket
         std::string price;
         std::string status;
         std::string owner;
-        std::string fee_rate_bps;
+        std::string fee_rate_bps; // Deprecated: always "0" or empty
         std::string match_time;
         std::string last_update;
         std::string timestamp;
@@ -69,10 +76,11 @@ namespace polymarket
     using UserOrderCallback = std::function<void(const UserOrderEvent &order)>;
     using UserTradeCallback = std::function<void(const UserTradeEvent &trade)>;
     // Fired immediately whenever events may have been missed (every connect,
-    // disconnect, queue overflow, or invalid payload). Treat local order and
-    // trade state as stale; do not reconcile here, because on reconnect it
-    // runs before the subscription is restored and the server does not replay
-    // events missed in between.
+    // disconnect, queue overflow, invalid payload, or server close, including
+    // "Channel buffer full" after a burst of events, which reconnects). Treat
+    // local order and trade state as stale; do not reconcile here, because on
+    // reconnect it runs before the subscription is restored and the server
+    // does not replay events missed in between.
     using UserStreamGapCallback = std::function<void()>;
     // Fired once the authenticated subscription has been resent after a gap.
     // Reconcile order and trade state via REST (`ClobClient::get_open_orders`,
@@ -80,7 +88,8 @@ namespace polymarket
     using UserStreamRecoveredCallback = std::function<void()>;
     // Fired when the server rejects the session (close code 1008, e.g. invalid
     // API credentials). The stream stops reconnecting and run() returns; call
-    // connect() to retry.
+    // connect() to retry. A "Channel buffer full" close is not a rejection,
+    // whatever its code: the stream reconnects and reports a gap instead.
     using UserStreamErrorCallback = std::function<void(const std::string &error)>;
 
     // Authenticated user-channel stream. Subscriptions are replayed with the

@@ -16,12 +16,13 @@ namespace
         R"({"success":true,"orderID":"order-1","status":"matched"})";
     // REST order: best ask last.
     constexpr const char *ask_book =
-        R"({"asset_id":"123","bids":[],"asks":[{"price":"0.70","size":"1"},{"price":"0.60","size":"3"},{"price":"0.50","size":"2"}]})";
+        R"({"asset_id":"39926098010176473883178941508521536385676922435672429737195379406348307705828","bids":[],"asks":[{"price":"0.70","size":"1"},{"price":"0.60","size":"3"},{"price":"0.50","size":"2"}]})";
 
     PlaceMarketOrderParams market_order(OrderSide side, double amount)
     {
         PlaceMarketOrderParams params;
-        params.token_id = "123";
+        params.token_id =
+            "39926098010176473883178941508521536385676922435672429737195379406348307705828";
         params.side = side;
         params.amount = amount;
         return params;
@@ -60,11 +61,24 @@ namespace
         check(placed.ok(), "a BUY the book can fill must be posted");
         check(!shallow && shallow.error().code == SdkErrorCode::InsufficientLiquidity,
               "a FOK the book cannot fill must fail before signing");
-        check(targets(requests) ==
-                  std::vector<std::string>{"GET /book?token_id=123", "GET /tick-size?token_id=123",
-                                           "GET /neg-risk?token_id=123", "POST /order",
-                                           "GET /book?token_id=123"},
-              "unbounded orders must fetch book and tick, and never post a shallow FOK");
+        check(
+            targets(requests) ==
+                std::vector<std::string>{
+                    "GET "
+                    "/book?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/tick-size?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/neg-risk?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "POST /order",
+                    "GET "
+                    "/book?token_id="
+                    "3992609801017647388317894150852153638567692243567242973719537940634830770582"
+                    "8"},
+            "unbounded orders must fetch book and tick, and never post a shallow FOK");
         if (requests.size() != 5) return;
         const auto body = order_body(requests[3]);
         // Signed at the 0.60 level: the same ratio create_market_order produces.
@@ -92,10 +106,17 @@ namespace
         const auto requests = server.requests();
 
         check(bounded_buy && bounded_sell, "bounded orders must be posted");
-        check(targets(requests) == std::vector<std::string>{"GET /tick-size?token_id=123",
-                                                            "GET /neg-risk?token_id=123",
-                                                            "POST /order", "POST /order"},
-              "bounded orders must not fetch the book");
+        check(
+            targets(requests) ==
+                std::vector<std::string>{
+                    "GET "
+                    "/tick-size?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/neg-risk?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "POST /order", "POST /order"},
+            "bounded orders must not fetch the book");
         if (requests.size() != 4) return;
         const auto buy_body = order_body(requests[2]);
         const auto maker = std::stoull(buy_body["order"]["makerAmount"].get<std::string>());
@@ -122,11 +143,13 @@ namespace
         const auto refreshed_bound = client.place_market_order(bounded);
 
         // The book already rests on a 0.0001 grid the fetched 0.01 tick cannot represent.
-        server.enqueue(R"({"asset_id":"456","bids":[],"asks":[{"price":"0.9655","size":"10"}]})");
+        server.enqueue(
+            R"({"asset_id":"84586182553654676324128999229937144421794625234046892536021543616252589144969","bids":[],"asks":[{"price":"0.9655","size":"10"}]})");
         server.enqueue(R"({"minimum_tick_size":"0.01"})");
         server.enqueue(R"({"minimum_tick_size":"0.0001"})");
         auto unbounded = market_order(OrderSide::BUY, 1.0);
-        unbounded.token_id = "456";
+        unbounded.token_id =
+            "84586182553654676324128999229937144421794625234046892536021543616252589144969";
         unbounded.neg_risk = false;
         server.enqueue(accepted_order);
         const auto refreshed_walk = client.place_market_order(unbounded);
@@ -134,12 +157,27 @@ namespace
 
         check(refreshed_bound.ok(), "a bound on the refreshed grid must be accepted");
         check(refreshed_walk.ok(), "a book walk on the refreshed grid must be accepted");
-        check(targets(requests) ==
-                  std::vector<std::string>{"GET /tick-size?token_id=123",
-                                           "GET /tick-size?token_id=123", "POST /order",
-                                           "GET /book?token_id=456", "GET /tick-size?token_id=456",
-                                           "GET /tick-size?token_id=456", "POST /order"},
-              "a stale tick must be refetched once before signing");
+        check(
+            targets(requests) ==
+                std::vector<std::string>{
+                    "GET "
+                    "/tick-size?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/tick-size?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "POST /order",
+                    "GET "
+                    "/book?token_id="
+                    "84586182553654676324128999229937144421794625234046892536021543616252589144969",
+                    "GET "
+                    "/tick-size?token_id="
+                    "84586182553654676324128999229937144421794625234046892536021543616252589144969",
+                    "GET "
+                    "/tick-size?token_id="
+                    "84586182553654676324128999229937144421794625234046892536021543616252589144969",
+                    "POST /order"},
+            "a stale tick must be refetched once before signing");
     }
 
     void test_amount_errors_keep_cached_metadata()
@@ -163,12 +201,27 @@ namespace
         check(first.ok() && next.ok(), "orders around a rejected amount must be posted");
         check(!too_small && too_small.error().code == SdkErrorCode::InvalidArgument,
               "an amount below one price unit must be rejected");
-        check(targets(requests) ==
-                  std::vector<std::string>{"GET /book?token_id=123", "GET /tick-size?token_id=123",
-                                           "GET /neg-risk?token_id=123", "POST /order",
-                                           "GET /book?token_id=123", "GET /book?token_id=123",
-                                           "POST /order"},
-              "an amount error must not refetch the tick or neg-risk");
+        check(
+            targets(requests) ==
+                std::vector<std::string>{
+                    "GET "
+                    "/book?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/tick-size?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/neg-risk?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "POST /order",
+                    "GET "
+                    "/book?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "GET "
+                    "/book?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "POST /order"},
+            "an amount error must not refetch the tick or neg-risk");
     }
 
     void test_book_metadata_seeds_the_caches()
@@ -176,15 +229,17 @@ namespace
         clob_test::LocalServer server;
         auto client = clob_test::authenticated_client(server.url());
         server.enqueue(
-            R"({"asset_id":"123","tick_size":"0.01","neg_risk":false,"bids":[],"asks":[{"price":"0.50","size":"10"}]})");
+            R"({"asset_id":"39926098010176473883178941508521536385676922435672429737195379406348307705828","tick_size":"0.01","neg_risk":false,"bids":[],"asks":[{"price":"0.50","size":"10"}]})");
         server.enqueue(accepted_order);
         const auto market = client.place_market_order(market_order(OrderSide::BUY, 2.0));
 
         server.enqueue(
-            R"([{"asset_id":"456","tick_size":"0.001","neg_risk":true,"bids":[],"asks":[]}])");
-        const auto books = client.get_order_books({"456"});
+            R"([{"asset_id":"84586182553654676324128999229937144421794625234046892536021543616252589144969","tick_size":"0.001","neg_risk":true,"bids":[],"asks":[]}])");
+        const auto books = client.get_order_books(
+            {"84586182553654676324128999229937144421794625234046892536021543616252589144969"});
         PlaceLimitOrderParams limit;
-        limit.token_id = "456";
+        limit.token_id =
+            "84586182553654676324128999229937144421794625234046892536021543616252589144969";
         limit.price = 0.965;
         limit.size = 10.0;
         limit.side = OrderSide::BUY;
@@ -194,9 +249,14 @@ namespace
 
         check(market.ok() && books.size() == 1 && placed_limit.ok(),
               "orders priced from seeded metadata must be posted");
-        check(targets(requests) == std::vector<std::string>{"GET /book?token_id=123", "POST /order",
-                                                            "POST /books", "POST /order"},
-              "book replies must seed tick and neg-risk so orders skip both lookups");
+        check(
+            targets(requests) ==
+                std::vector<std::string>{
+                    "GET "
+                    "/book?token_id="
+                    "39926098010176473883178941508521536385676922435672429737195379406348307705828",
+                    "POST /order", "POST /books", "POST /order"},
+            "book replies must seed tick and neg-risk so orders skip both lookups");
     }
 
     void test_preserves_metadata_and_book_errors()
@@ -208,8 +268,10 @@ namespace
         server.enqueue("not json");
         const auto malformed_book = client.place_market_order(market_order(OrderSide::BUY, 2.0));
         auto other = market_order(OrderSide::BUY, 2.0);
-        other.token_id = "456";
-        server.enqueue(R"({"asset_id":"456","bids":[],"asks":[{"price":"0.5","size":"2"}]})");
+        other.token_id =
+            "84586182553654676324128999229937144421794625234046892536021543616252589144969";
+        server.enqueue(
+            R"({"asset_id":"84586182553654676324128999229937144421794625234046892536021543616252589144969","bids":[],"asks":[{"price":"0.5","size":"2"}]})");
         server.enqueue("not json");
         const auto malformed_tick = client.place_market_order(other);
 

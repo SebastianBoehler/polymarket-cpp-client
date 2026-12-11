@@ -38,6 +38,8 @@ namespace polymarket::detail
     std::vector<GammaSport> parse_gamma_sports(const std::string &body);
     std::vector<std::string> parse_gamma_sports_market_types(const std::string &body);
     std::vector<GammaTeam> parse_gamma_teams(const std::string &body);
+    std::vector<GammaMarketClarification>
+    parse_gamma_market_clarifications(const std::string &body);
 
     GammaComment parse_gamma_comment(const json &item);
     GammaReaction parse_gamma_reaction(const json &item);

@@ -60,15 +60,16 @@ namespace
     void required_set()
     {
         const auto required = required_trading_approvals(mainnet);
-        check(required.erc20.size() == 7 && required.erc1155.size() == 10,
-              "7 ERC-20 + 10 ERC-1155 approvals");
+        check(required.erc20.size() == 8 && required.erc1155.size() == 11,
+              "8 ERC-20 + 11 ERC-1155 approvals");
         const std::vector<std::string> spenders = {mainnet.standard_exchange,
                                                    mainnet.neg_risk_exchange,
                                                    mainnet.collateral_adapter,
                                                    mainnet.neg_risk_collateral_adapter,
                                                    mainnet.protocol_v2_router,
                                                    mainnet.exchange_v3,
-                                                   "0xDCa4af75705dbB50f62437045afF9921947917d2"};
+                                                   "0xDCa4af75705dbB50f62437045afF9921947917d2",
+                                                   neg_risk_adapter};
         for (size_t i = 0; i < required.erc20.size() && i < spenders.size(); ++i)
         {
             const auto &a = required.erc20[i];
@@ -84,6 +85,7 @@ namespace
             {ctf, mainnet.auto_redeem_operator},
             {ctf, mainnet.binary_module},
             {ctf, mainnet.neg_risk_module},
+            {ctf, neg_risk_adapter},
             {mainnet.position_manager, mainnet.protocol_v2_router},
             {mainnet.position_manager, mainnet.exchange_v3},
             {mainnet.position_manager, mainnet.auto_redeem_operator}};
@@ -101,22 +103,22 @@ namespace
     {
         const auto required = required_trading_approvals(mainnet);
         const auto checks = detail::trading_approval_check_calls(required, owner);
-        check(checks.size() == 17 && checks[0].to == mainnet.collateral_token &&
+        check(checks.size() == 19 && checks[0].to == mainnet.collateral_token &&
                   checks[0].data == detail::erc20_allowance_call(mainnet.collateral_token, owner,
                                                                  mainnet.standard_exchange)
                                         .data &&
-                  checks[16].to == mainnet.position_manager,
+                  checks[18].to == mainnet.position_manager,
               "check calls follow the required order");
 
-        std::vector<std::string> results(7, word(max_uint256));
-        results.resize(17, word("1"));
+        std::vector<std::string> results(8, word(max_uint256));
+        results.resize(19, word("1"));
         auto state = detail::trading_approvals_state_from_results(required, results);
         check(state.is_fully_approved && state.missing.empty(), "everything approved");
 
         // A large but finite allowance is still missing, as in the official SDKs.
         results[2] = word("1000000000000");
         results[0] = word("0");
-        results[9] = word("0");
+        results[10] = word("0");
         state = detail::trading_approvals_state_from_results(required, results);
         check(!state.is_fully_approved && state.missing.erc20.size() == 2 &&
                   state.missing.erc1155.size() == 1,
@@ -138,7 +140,7 @@ namespace
             "empty eth_call result (no contract)",
             [&] { (void)detail::trading_approvals_state_from_results(required, bad); });
         bad = results;
-        bad[10] = word("2");
+        bad[11] = word("2");
         expect_throws<std::runtime_error>(
             "non-bool isApprovedForAll",
             [&] { (void)detail::trading_approvals_state_from_results(required, bad); });

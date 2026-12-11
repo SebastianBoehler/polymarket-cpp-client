@@ -43,6 +43,9 @@ namespace polymarket::detail
     std::string data_user_pnl_query(const std::string &user, const std::string &interval,
                                     const std::string &fidelity);
     std::string data_user_volume_query(const std::string &user, const DataTimeRange &range);
+    // `now` (Unix seconds) decides which days have closed.
+    std::string data_positions_snapshot_query(const std::string &user, const std::string &date,
+                                              std::int64_t now);
 
     inline constexpr std::size_t data_price_history_page_size = 10000;
 

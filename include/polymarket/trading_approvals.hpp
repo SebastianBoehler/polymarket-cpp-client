@@ -43,9 +43,12 @@ namespace polymarket
 
     // Every approval a wallet needs before it can trade, split, merge and
     // redeem: pUSD allowances (max) for the exchanges, collateral adapters, V2
-    // router, exchange V3 and perps deposit contract, and ERC-1155 operator
-    // approval on ConditionalTokens and the V2 position manager. Matches
-    // py-sdk and ts-sdk setup_trading_approvals.
+    // router, exchange V3, perps deposit contract and CTF Neg Risk Adapter,
+    // and ERC-1155 operator approval on ConditionalTokens and the V2 position
+    // manager. This is py-sdk and ts-sdk setup_trading_approvals plus the Neg
+    // Risk Adapter (0xd91E80...), whose pUSD and ConditionalTokens approvals
+    // the CLOB checks on CTF neg-risk orders (docs.polymarket.com contracts
+    // and wallets-auth pages); without them it rejects those orders.
     TradingApprovals required_trading_approvals(const PolymarketContracts &contracts);
 
 } // namespace polymarket

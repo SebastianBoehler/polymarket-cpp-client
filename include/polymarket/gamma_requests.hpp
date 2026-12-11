@@ -161,6 +161,19 @@ namespace polymarket
         std::vector<std::int64_t> provider_ids;
     };
 
+    // Filters for GammaClient::market_clarifications_pager, matching the
+    // official SDK's list_market_clarifications. Each list is sent as repeated
+    // parameters; `order` is a comma-separated field list.
+    struct GammaMarketClarificationFilter
+    {
+        std::optional<bool> ascending;
+        std::vector<std::string> event_ids;
+        std::vector<std::string> market_ids;
+        std::string order;
+        std::vector<std::string> question_ids;
+        std::string tx_hash; // the transaction that posted the clarification
+    };
+
     // Options for GammaClient::search_pager, matching the official SDK's
     // search. `keep_closed_markets` keeps markets closed within that many
     // hours. `recurrence` is "daily", "weekly" or "monthly"; `sort` is one of

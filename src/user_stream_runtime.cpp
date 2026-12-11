@@ -71,6 +71,12 @@ namespace polymarket::detail
         websocket_.set_url(config_.clob_user_ws_url);
         websocket_.set_ping_interval_ms(config_.ws_ping_interval_ms);
         websocket_.set_auto_reconnect(true);
+        if (config_.ws_max_connection_age_ms > 0)
+        {
+            auto options = websocket_.options();
+            options.max_connection_age_ms = config_.ws_max_connection_age_ms;
+            websocket_.configure(options);
+        }
     }
 
     UserStreamRuntime::~UserStreamRuntime()

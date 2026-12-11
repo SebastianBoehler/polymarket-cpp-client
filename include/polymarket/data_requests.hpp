@@ -56,8 +56,9 @@ namespace polymarket
         std::string filter_type;              // CASH or TOKENS, with filter_amount
         std::optional<double> filter_amount;  // finite and non-negative
         std::optional<bool> include_archived; // not true with CLOSED
-        // CURRENT_VALUE, PRICE, TOKENS, UNREALIZED_PNL, REALIZED_PNL, TOTAL_PNL
-        // or TIMESTAMP.
+        // CURRENT_VALUE, PRICE, AVG_PRICE, TOKENS, UNREALIZED_PNL, REALIZED_PNL,
+        // TOTAL_PNL or TIMESTAMP. AVG_PRICE is invalid with a user's CLOSED or
+        // REDEEMABLE_LOST positions.
         std::string sort_by;
         std::string sort_direction; // ASC or DESC
         std::optional<std::int64_t> start;

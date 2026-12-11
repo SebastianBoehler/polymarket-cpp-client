@@ -145,22 +145,23 @@ namespace polymarket::detail
         return typed;
     }
 
-    std::string market_subscription_message(const std::vector<std::string> &asset_ids)
+    std::string market_subscription_message(const std::vector<std::string> &asset_ids,
+                                            bool custom_features)
     {
         return json{{"assets_ids", asset_ids},
                     {"type", "market"},
-                    {"custom_feature_enabled", true}}
+                    {"custom_feature_enabled", custom_features}}
             .dump();
     }
 
     std::string market_subscription_update_message(const std::vector<std::string> &asset_ids,
-                                                   bool subscribe)
+                                                   bool subscribe, bool custom_features)
     {
         json message{{"assets_ids", asset_ids},
                      {"operation", subscribe ? "subscribe" : "unsubscribe"}};
         if (subscribe)
         {
-            message["custom_feature_enabled"] = true;
+            message["custom_feature_enabled"] = custom_features;
         }
         return message.dump();
     }

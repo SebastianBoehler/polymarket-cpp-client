@@ -21,6 +21,7 @@ namespace polymarket::detail
         state.token_yes = live.token_yes;
         state.token_no = live.token_no;
         state.minimum_tick_size = live.minimum_tick_size;
+        state.protocol = live.protocol;
     }
 
     void snapshot_market_prices(const LiveMarketState &live, MarketState &state)
@@ -59,29 +60,76 @@ namespace polymarket::detail
                                              market.last_update_no_ns.load()));
     }
 
-    std::optional<StreamBookTop> apply_stream_book_event(
-        std::unordered_map<std::string, Orderbook> &books,
-        std::unordered_set<std::string> &snapshot_ready,
-        const MarketBookEvent &event,
-        uint64_t received_ns)
+    namespace
     {
-        if (!event.snapshot && snapshot_ready.count(event.asset_id) == 0)
-            return std::nullopt;
-        auto &book = books[event.asset_id];
-        apply_market_book_event(book, event, received_ns);
-        if (event.snapshot) snapshot_ready.insert(event.asset_id);
-        return book.asks.empty()
-                   ? StreamBookTop{}
-                   : StreamBookTop{book.asks.front().price,
-                                   book.asks.front().size};
+        StreamBookTop book_top(const Orderbook &book)
+        {
+            return book.asks.empty()
+                       ? StreamBookTop{}
+                       : StreamBookTop{book.asks.front().price, book.asks.front().size};
+        }
+    } // namespace
+
+    StreamApplyResult apply_stream_book_event(std::unordered_map<std::string, Orderbook> &books,
+                                              StreamCursors &cursors, const MarketBookEvent &event,
+                                              uint64_t received_ns)
+    {
+        auto cursor = cursors.find(event.asset_id);
+        if (event.snapshot)
+        {
+            const auto &incoming = event.sequence;
+            if (cursor != cursors.end() && cursor->second.sequenced && incoming.sequenced &&
+                cursor->second.epoch == incoming.epoch && incoming.seq < cursor->second.seq)
+                return {}; // older snapshot of the same publisher
+            auto &book = books[event.asset_id];
+            apply_market_book_event(book, event, received_ns);
+            if (cursor == cursors.end())
+                cursors.emplace(event.asset_id, incoming);
+            else
+                cursor->second = incoming;
+            return {StreamApply::Applied, book_top(book)};
+        }
+        if (cursor == cursors.end()) return {};
+        const auto found = books.find(event.asset_id);
+        if (found == books.end()) return {};
+        auto &book = found->second;
+        auto &position = cursor->second;
+        bool applied = false;
+        for (const auto &change : event.changes)
+        {
+            const auto &sequence = change.sequence;
+            bool gap = false;
+            if (!sequence.sequenced)
+                gap = position.sequenced;
+            else if (!position.sequenced)
+                position = sequence; // first update after an unsequenced snapshot
+            else if (sequence.epoch != position.epoch)
+                gap = true;
+            else if (sequence.seq <= position.seq)
+                continue; // duplicate
+            else if (sequence.seq != position.seq + 1)
+                gap = true;
+            else
+                position.seq = sequence.seq;
+            if (gap)
+            {
+                books.erase(found);
+                cursors.erase(cursor);
+                return {StreamApply::Resync, {}};
+            }
+            apply_market_price_change(book, change);
+            applied = true;
+        }
+        if (!applied) return {};
+        book.timestamp_ns = received_ns;
+        return {StreamApply::Applied, book_top(book)};
     }
 
-    void invalidate_stream_books(
-        std::unordered_map<std::string, Orderbook> &books,
-        std::unordered_set<std::string> &snapshot_ready)
+    void invalidate_stream_books(std::unordered_map<std::string, Orderbook> &books,
+                                 StreamCursors &cursors)
     {
         books.clear();
-        snapshot_ready.clear();
+        cursors.clear();
     }
 
     void dispatch_arb_callbacks(

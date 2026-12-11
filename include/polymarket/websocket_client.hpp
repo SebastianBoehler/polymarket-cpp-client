@@ -47,12 +47,25 @@ namespace polymarket
         // Reconnects, reporting a stream gap, when no frame arrives for this
         // long while connected; 0 disables.
         uint32_t idle_timeout_ms{0};
+        // Reconnects once a connection has been open this long, reporting a
+        // stream gap and restoring subscriptions; 0 disables, otherwise at
+        // least 1000. Polymarket closes CLOB WebSocket v2 connections at 24
+        // hours, so a value below that moves the brief reconnect gap to a
+        // time you choose. Like the idle timeout, this reconnects even when
+        // reconnect_enabled is false.
+        uint32_t max_connection_age_ms{0};
         std::size_t message_queue_limit{1024};
         // Route for this connection; empty fields fall back to the default
         // route in <polymarket/network.hpp>. A set route sends the connection
         // through libcurl, so it supports the same proxy schemes as HTTP.
         std::string proxy_url;
         std::string interface_name;
+        // Run message callbacks directly on the transport thread instead of
+        // copying each frame into a queue for a dispatch thread. Removes a
+        // copy and a thread wake-up per frame; a slow callback then delays
+        // reading the socket, so keep callbacks short. Queue overflow
+        // detection does not apply in this mode.
+        bool inline_dispatch{false};
     };
 
     struct WebSocketStats
@@ -65,6 +78,7 @@ namespace polymarket
         uint64_t last_message_time_ns{0};
         uint64_t callback_errors{0};
         uint64_t idle_timeouts{0};
+        uint64_t connection_age_reconnects{0};
     };
 
     struct TypedWebSocketMessage

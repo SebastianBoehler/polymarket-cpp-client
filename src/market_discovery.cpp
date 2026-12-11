@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <stdexcept>
+#include <utility>
 
 using json = nlohmann::json;
 
@@ -23,6 +25,43 @@ namespace polymarket
         json json_array_field(const json &value)
         {
             return value.is_string() ? json::parse(value.get<std::string>()) : value;
+        }
+
+        bool is_decimal_id(const json &value)
+        {
+            if (!value.is_string()) return false;
+            const auto &text = value.get_ref<const std::string &>();
+            return !text.empty() && std::all_of(text.begin(), text.end(), [](unsigned char ch)
+                                                { return std::isdigit(ch) != 0; });
+        }
+
+        // Outcome trading IDs chosen by Gamma `version`, as the Protocol V2
+        // migration guide requires: "v2" reads positionIds and "v1" reads
+        // clobTokenIds, even when both are present. Returns nullopt for missing
+        // or unsupported versions and for missing or non-decimal IDs.
+        std::optional<std::pair<MarketProtocol, json>> outcome_trading_ids(const json &market)
+        {
+            if (!market.contains("version") || !market["version"].is_string()) return std::nullopt;
+            MarketProtocol protocol;
+            try
+            {
+                protocol = market_protocol_from_version(market["version"].get<std::string>());
+            }
+            catch (const std::invalid_argument &)
+            {
+                return std::nullopt;
+            }
+            const char *field = protocol == MarketProtocol::V2 ? "positionIds" : "clobTokenIds";
+            if (!market.contains(field)) return std::nullopt;
+            auto ids = json_array_field(market[field]);
+            if (!ids.is_array()) return std::nullopt;
+            for (const auto &id : ids)
+            {
+                if (!is_decimal_id(id) ||
+                    (protocol == MarketProtocol::V2 && !is_v2_position_id(id.get<std::string>())))
+                    return std::nullopt;
+            }
+            return std::make_pair(protocol, std::move(ids));
         }
 
         std::string lowercase(std::string value)
@@ -74,18 +113,23 @@ namespace polymarket
             for (const auto &market : event["markets"])
             {
                 if (!market.value("active", false) || market.value("closed", false) ||
-                    !market.value("acceptingOrders", false) ||
-                    !market.contains("clobTokenIds") || !market.contains("outcomes"))
+                    !market.value("acceptingOrders", false) || !market.contains("outcomes"))
                 {
                     continue;
                 }
-                const auto tokens = json_array_field(market["clobTokenIds"]);
+                const auto trading_ids = outcome_trading_ids(market);
+                if (!trading_ids)
+                {
+                    continue;
+                }
+                const auto &tokens = trading_ids->second;
                 const auto outcomes = json_array_field(market["outcomes"]);
-                if (!tokens.is_array() || tokens.size() != outcomes.size())
+                if (!outcomes.is_array() || tokens.size() != outcomes.size())
                 {
                     continue;
                 }
                 MarketState state;
+                state.protocol = trading_ids->first;
                 state.slug = market.value("slug", event.value("slug", ""));
                 state.title = market.value("question", ticker);
                 state.symbol = ticker;

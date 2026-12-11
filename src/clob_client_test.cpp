@@ -103,10 +103,6 @@ namespace
     {
         LocalServer server;
         ClobClient client(server.url(), 137);
-        server.enqueue(R"({"history":[{"t":101,"p":0.42}]})");
-        const auto ranged_history = client.get_prices_history("tok+/=", 100, 200, "1h", "5+/=");
-        server.enqueue(R"({"history":[{"t":102,"p":"0.43"}]})");
-        const auto relative_history = client.get_prices_history("tok+/=", 0, 0, "1d+/=", "60");
         server.enqueue(R"({"condition_id":"cond","id":7,"question":"Will it?","market_slug":"will-it","event_slug":"event","series_slug":"series","icon":"icon","image":"image","tags":["tag-a","tag-b"]})");
         const auto activity = client.get_market_live_activity("cond");
         server.enqueue(R"({})");
@@ -120,32 +116,19 @@ namespace
         const auto empty_fee_rate = client.get_fee_rate("");
         const auto requests = server.requests();
 
-        return check(requests.size() == 7, "expected seven current public route requests") &&
-               check(requests[0].target == "/prices-history?market=tok%2B%2F%3D&startTs=100&endTs=200&fidelity=5%2B%2F%3D", "absolute price history query mismatch") &&
-               check(requests[1].target == "/prices-history?market=tok%2B%2F%3D&interval=1d%2B%2F%3D&fidelity=60", "relative price history query mismatch") &&
-               check(requests[2].method == "GET" && requests[2].target == "/markets/live-activity/cond", "live activity route mismatch") &&
-               check(requests[6].method == "GET" && requests[6].target == "/fee-rate?token_id=tok%2B%2F%3D", "fee-rate route mismatch") &&
-               check(ranged_history.size() == 1 && ranged_history[0].timestamp == 101 && ranged_history[0].price == 0.42, "numeric price history response mismatch") &&
-               check(relative_history.size() == 1 && relative_history[0].price == 0.43, "string price history response mismatch") &&
-               check(activity && activity->condition_id == "cond" && activity->tags.size() == 2, "live activity response mismatch") &&
+        return check(requests.size() == 5, "expected five current public route requests") &&
+               check(requests[0].method == "GET" &&
+                         requests[0].target == "/markets/live-activity/cond",
+                     "live activity route mismatch") &&
+               check(requests[4].method == "GET" &&
+                         requests[4].target == "/fee-rate?token_id=tok%2B%2F%3D",
+                     "fee-rate route mismatch") &&
+               check(activity && activity->condition_id == "cond" && activity->tags.size() == 2,
+                     "live activity response mismatch") &&
                check(!empty_activity && !mismatched_activity && !mistyped_activity,
                      "live activity must reject empty, mismatched, and mistyped payloads") &&
                check(fee_rate && fee_rate->base_fee == "30", "fee-rate response mismatch") &&
                check(!empty_fee_rate, "fee-rate must reject an empty token without a request");
-    }
-
-    bool test_price_history_requires_real_timestamps()
-    {
-        LocalServer server;
-        ClobClient client(server.url(), 137);
-        server.enqueue(R"({"history":[{"p":0.4}]})");
-        const auto missing = client.get_prices_history("token");
-        server.enqueue(R"({"history":[{"t":1,"p":0.4},{"p":0.5}]})");
-        const auto partial = client.get_prices_history("token");
-        server.enqueue(R"({"history":[{"t":0,"p":0.4}]})");
-        const auto zero = client.get_prices_history("token");
-        return check(missing.empty() && partial.empty() && zero.empty(),
-                     "price history requires nonzero unsigned timestamps atomically");
     }
 
     bool test_signed_order_scoring_requires_server_order_ids()
@@ -237,26 +220,26 @@ namespace
 int main()
 {
     http_global_init();
-    const bool ok = test_public_batches() && test_authenticated_reads() && test_delete_contracts() &&
-                    test_public_current_routes() && test_scoring_and_notifications() &&
-                    test_rewards_schemas_fail_closed_atomically() &&
-                    test_signed_order_scoring_requires_server_order_ids() &&
-                    test_price_history_requires_real_timestamps() &&
-                    test_legacy_market_trades_requires_live_activity_api() && test_rewards_contracts() &&
-                    test_market_metadata_fields() &&
-                    test_conditional_balance_allowance_token() &&
-                    test_market_order_rejects_resting_types() &&
-                    test_market_order_depth_and_fail_closed_metadata() && test_limit_order_fail_closed_metadata() &&
-                    test_public_order_price_grid_validation() &&
-                    test_metadata_cache_avoids_repeated_round_trips() &&
-                    test_metadata_cache_coalesces_concurrent_cold_misses() &&
-                    test_metadata_cache_invalidation_refreshes_values() &&
-                    test_signer_only_l1_bootstrap_installs_credentials() &&
-                    test_credentials_validation() &&
-                    test_clob_constructors_require_non_eoa_funder() &&
-                    test_clob_warm_connection_uses_time_only() && test_order_result_schema_failures() &&
-                    test_order_post_response_contracts() && test_cancellation_response_contracts() &&
-                    test_clob_type_scalar_defaults() && test_pagination_cycle_and_page_limit_guards();
+    const bool ok =
+        test_public_batches() && test_authenticated_reads() && test_delete_contracts() &&
+        test_public_current_routes() && test_scoring_and_notifications() &&
+        test_rewards_schemas_fail_closed_atomically() &&
+        test_signed_order_scoring_requires_server_order_ids() &&
+        test_legacy_market_trades_requires_live_activity_api() && test_rewards_contracts() &&
+        test_market_metadata_fields() && test_conditional_balance_allowance_token() &&
+        test_market_order_rejects_resting_types() &&
+        test_market_order_depth_and_fail_closed_metadata() &&
+        test_limit_order_fail_closed_metadata() && test_public_order_price_grid_validation() &&
+        test_metadata_cache_avoids_repeated_round_trips() &&
+        test_metadata_cache_coalesces_concurrent_cold_misses() &&
+        test_metadata_cache_invalidation_refreshes_values() &&
+        test_signer_only_l1_bootstrap_installs_credentials() && test_credentials_validation() &&
+        test_clob_constructors_require_non_eoa_funder() &&
+        test_clob_warm_connection_uses_time_only() && test_order_result_schema_failures() &&
+        test_order_post_response_contracts() && test_cancellation_response_contracts() &&
+        test_clob_type_scalar_defaults() && test_pagination_cycle_and_page_limit_guards() &&
+        test_protocol_v2_order_routing() && test_protocol_mismatch_fails_before_network() &&
+        test_protocol_v2_balance_asset_type();
     http_global_cleanup();
     return ok ? 0 : 1;
 }

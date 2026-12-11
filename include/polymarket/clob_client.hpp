@@ -20,6 +20,12 @@
 #include <memory>
 #include <mutex>
 
+namespace polymarket::detail
+{
+    class OrderLanes;
+    class OrderHeartbeats;
+} // namespace polymarket::detail
+
 namespace polymarket
 {
     class TradeStatusTracker;
@@ -119,13 +125,17 @@ namespace polymarket
                                                           OrderSide side, double amount,
                                                           OrderType order_type = OrderType::FOK);
 
-        // Prices history
+        // Prices history from Data API GET /v2/prices-history, all cursor pages
+        // combined oldest first. A nonzero start_ts/end_ts pair (Unix seconds,
+        // end exclusive, at most 15 days apart) overrides `interval` (max,
+        // all, 1m, 1w, 1d, 6h, 1h). `fidelity` is the bucket width in whole
+        // minutes (at least 10 for max/all/1m, 5 for 1w, 1 otherwise, at
+        // most 1440); empty lets the API choose. Throws std::invalid_argument
+        // for rejected inputs and returns an empty vector on request failure.
         using PriceHistoryPoint = ::polymarket::PriceHistoryPoint;
-        std::vector<PriceHistoryPoint> get_prices_history(const std::string &token_id,
-                                                          uint64_t start_ts = 0,
-                                                          uint64_t end_ts = 0,
-                                                          const std::string &interval = "1h",
-                                                          const std::string &fidelity = "1");
+        std::vector<PriceHistoryPoint>
+        get_prices_history(const std::string &token_id, uint64_t start_ts = 0, uint64_t end_ts = 0,
+                           const std::string &interval = "1h", const std::string &fidelity = "");
 
         using LiveActivityMarket = ::polymarket::LiveActivityMarket;
         std::optional<LiveActivityMarket> get_market_live_activity(const std::string &condition_id);
@@ -162,7 +172,24 @@ namespace polymarket
         Result<OrderResponse> post_order_result(const PreparedOrder &prepared);
         OrderResponse post_order(const SignedOrder &order, OrderType order_type);
         Result<OrderResponse> post_order_result(const SignedOrder &order, OrderType order_type);
+        // Posts any number of orders: split into /orders requests of at most
+        // max_orders_per_batch, sent concurrently over the order connections
+        // (see set_order_connections). Responses keep the input order.
         std::vector<OrderResponse> post_orders(const std::vector<BatchOrderEntry> &orders);
+        static constexpr std::size_t max_orders_per_batch = 15;
+
+        // Creates and signs orders on up to `workers` threads (0 = one per
+        // hardware thread). Results keep the input order.
+        std::vector<Result<SignedOrder>> create_orders(const std::vector<CreateOrderParams> &params,
+                                                       std::size_t workers = 0);
+
+        // Reserves `connections` warm keep-alive connections for order traffic
+        // (post and cancel), so calls from several threads run in parallel
+        // instead of queuing on one connection. 0 (the default) sends orders
+        // over the shared REST connection. Opens the connections before
+        // returning; false if any could not be opened.
+        bool set_order_connections(std::size_t connections);
+        std::size_t order_connections() const;
 
         // Combined create and post
         OrderResponse create_and_post_order(const CreateOrderParams &params,
@@ -189,27 +216,71 @@ namespace polymarket
         bool cancel_all();
         bool cancel_market_orders(const std::string &condition_id);
 
+        // Order-safety heartbeats (POST /v1/heartbeats). Unrelated to
+        // start_heartbeat(), which only keeps HTTP connections warm.
+        //
+        // The first accepted heartbeat arms a server deadline: once 10 s pass
+        // without another accepted one, the server tries to cancel every open
+        // order of this API key, across markets and processes. Send one every
+        // 5 s. There is no disarm: stopping, a failed send, or destroying the
+        // client leaves the deadline active, so cancel and verify the orders
+        // you mean to remove first. Use one sender per API key.
+        //
+        // Sends one heartbeat carrying the ID the last accepted one returned
+        // (empty at first) and keeps the new ID. Sends never overlap. An ID
+        // mismatch fails with ApiResponse, http_status 400, message
+        // "Invalid Heartbeat ID" and retryable set; the client then holds the
+        // ID the server expects, so the next call can succeed. A failed send
+        // does not refresh the deadline, and a lost response does not prove
+        // the server rejected it.
+        Result<OrderHeartbeat> send_order_heartbeat();
+        // ID the next heartbeat will carry.
+        std::string order_heartbeat_id() const;
+        // Sends a heartbeat now and then every `interval` from a background
+        // thread over the dedicated order connection, retrying an ID mismatch
+        // once right away. Each failure goes to `on_error` on that thread, and a
+        // server retry_after_seconds delays the next send. Restarts a running
+        // loop. Returns false when not authenticated; throws
+        // std::invalid_argument for a non-positive interval. Keep the interval
+        // well below the 10 s deadline. Do not destroy the client from on_error.
+        bool start_order_heartbeats(std::chrono::milliseconds interval = std::chrono::seconds(5),
+                                    std::function<void(const SdkError &)> on_error = {});
+        // Stops sending; on_error does not run after it returns. May be called
+        // from on_error. Does not disarm the server deadline.
+        void stop_order_heartbeats();
+        bool order_heartbeats_running() const;
+
         // Order queries
         std::optional<OpenOrder> get_order(const std::string &order_id);
         Result<std::optional<OpenOrder>> get_order_result(const std::string &order_id);
         std::vector<OpenOrder> get_open_orders(const std::string &market = "");
         Result<std::vector<OpenOrder>> get_open_orders_result(const std::string &market = "");
+        // Filtered GET /data/orders. An asset_id without market fails with
+        // InvalidArgument (the vector overload throws std::invalid_argument)
+        // before any request is sent.
+        std::vector<OpenOrder> get_open_orders(const OpenOrderFilter &filter);
+        Result<std::vector<OpenOrder>> get_open_orders_result(const OpenOrderFilter &filter);
         std::vector<Trade> get_trades(const std::string &next_cursor = "");
         // Lazy pagers; fail with Auth on the first page when not authenticated.
         Paginator<OpenOrder> open_orders_pager(const std::string &market = "",
+                                               const std::string &start_cursor = "");
+        Paginator<OpenOrder> open_orders_pager(const OpenOrderFilter &filter,
                                                const std::string &start_cursor = "");
         Paginator<Trade> trades_pager(const std::string &start_cursor = "");
         // Empty when the account has no trade with this ID (yet).
         std::optional<Trade> get_trade(const std::string &trade_id);
         Result<std::optional<Trade>> get_trade_result(const std::string &trade_id);
 
-        // Blocks until every fill in `order.trade_ids` is CONFIRMED or FAILED,
-        // polling get_trade_result. Confirmed fills must have a final hash.
+        // Blocks until every fill in `order.trade_ids` (one ID per settlement
+        // group on NEX) is CONFIRMED or FAILED, polling get_trade_result.
+        // Confirmed fills must have a final hash.
         // Covers only the fills matched when the order was posted, not later
         // fills of a remainder resting on the book.
         // Fails with Timeout while fills are still settling (the order itself
         // is unaffected), TransactionFailed when every fill failed, or the
-        // error of the first trade lookup that fails.
+        // error of the first trade lookup that fails. NEX can still confirm a
+        // FAILED fill later, so reconcile through get_trade before treating
+        // it as void.
         Result<OrderSettlement> wait_for_order_fill_settlement(
             const OrderResponse &order,
             std::chrono::milliseconds timeout = std::chrono::seconds(30),
@@ -277,6 +348,7 @@ namespace polymarket
             http_.set_timeout_ms(timeout_ms);
             order_http_.set_timeout_ms(timeout_ms);
             data_http_.set_timeout_ms(timeout_ms);
+            refresh_order_lanes();
         }
 
         // Apply transport options in one call
@@ -285,6 +357,7 @@ namespace polymarket
             http_.configure(options);
             order_http_.configure(options);
             data_http_.configure(options);
+            refresh_order_lanes();
         }
 
         // Set proxy for HTTP requests (e.g., "http://user:pass@proxy.example.com:8080")
@@ -293,6 +366,7 @@ namespace polymarket
             http_.set_proxy(proxy_url);
             order_http_.set_proxy(proxy_url);
             data_http_.set_proxy(proxy_url);
+            refresh_order_lanes();
         }
 
         // Order-placement eligibility for this client's route (proxy/interface included)
@@ -307,6 +381,7 @@ namespace polymarket
             http_.set_user_agent(user_agent);
             order_http_.set_user_agent(user_agent);
             data_http_.set_user_agent(user_agent);
+            refresh_order_lanes();
         }
 
         // DNS cache timeout (default: 60s)
@@ -315,6 +390,7 @@ namespace polymarket
             http_.set_dns_cache_timeout(seconds);
             order_http_.set_dns_cache_timeout(seconds);
             data_http_.set_dns_cache_timeout(seconds);
+            refresh_order_lanes();
         }
 
         // TCP keepalive probe interval
@@ -323,6 +399,7 @@ namespace polymarket
             http_.set_keepalive_interval(seconds);
             order_http_.set_keepalive_interval(seconds);
             data_http_.set_keepalive_interval(seconds);
+            refresh_order_lanes();
         }
 
         // Receives Poly-RateLimit-* state reported by order and cancel responses,
@@ -347,7 +424,8 @@ namespace polymarket
         bool warm_connection();
 
         // Start background heartbeat on both connections (default: 25s interval)
-        // This prevents the server from closing the keep-alive connections
+        // This prevents the server from closing the keep-alive connections.
+        // It is not an order-safety heartbeat; see start_order_heartbeats().
         void start_heartbeat(long interval_seconds = 25)
         {
             http_.start_heartbeat(interval_seconds);
@@ -382,36 +460,44 @@ namespace polymarket
 
         std::string get_exchange_address() const;
         std::string get_neg_risk_exchange_address() const;
+        // ExchangeV3, the verifying contract for Protocol V2 market orders.
+        std::string get_exchange_v3_address() const;
 
         // ============================================================
         // POSITION MANAGEMENT (Data API)
         // ============================================================
 
-        // Position info from Data API
+        // Position info from Data API GET /v2/positions. Each call follows
+        // every cursor page and returns an empty vector if any page fails.
         using Position = ::polymarket::Position;
 
-        // Get user positions from Data API
+        // Get still-held user positions (Data API default status OPEN, which
+        // also lists resolved positions that have not been redeemed yet)
         std::vector<Position> get_positions(const std::string &user_address = "");
 
-        // Get positions that can be redeemed (market resolved, user holds winning outcome)
+        // Get resolved positions awaiting redemption (status=REDEEMABLE,
+        // including outcomes that resolved to a zero payout)
         std::vector<Position> get_redeemable_positions(const std::string &user_address = "");
 
-        // Get positions that can be merged (user holds both Yes and No outcomes)
+        // Get positions that can be merged (status=MERGEABLE: user holds both outcomes)
         std::vector<Position> get_mergeable_positions(const std::string &user_address = "");
-        // Offset pagers over the same queries; truncated() is set at the Data
-        // API offset cap. Fail with InvalidArgument when no address resolves.
+        // Cursor pagers over the same GET /v2/positions queries; pass a saved
+        // PageRequest to resume. Fail with InvalidArgument when no address
+        // resolves.
         Paginator<Position> positions_pager(const std::string &user_address = "",
-                                            size_t start_offset = 0);
+                                            const PageRequest &resume = {});
         Paginator<Position> redeemable_positions_pager(const std::string &user_address = "",
-                                                       size_t start_offset = 0);
+                                                       const PageRequest &resume = {});
         Paginator<Position> mergeable_positions_pager(const std::string &user_address = "",
-                                                      size_t start_offset = 0);
+                                                      const PageRequest &resume = {});
 
       private:
         HttpClient http_;
         HttpClient order_http_;
         HttpClient data_http_;
         Environment environment_;
+        mutable std::mutex order_lanes_mutex_;
+        std::shared_ptr<detail::OrderLanes> order_lanes_;
         std::string funder_address_;
         SignatureType sig_type_;
 
@@ -467,6 +553,14 @@ namespace polymarket
                                                           const std::string &path,
                                                           const std::string &body = "");
 
+        // Sends an authenticated order request over a leased order
+        // connection, or the shared connection when none are reserved.
+        HttpResponse order_request(const char *method, const std::string &path,
+                                   const std::string &body);
+        std::vector<OrderResponse> post_order_batch(const BatchOrderEntry *orders,
+                                                    std::size_t count);
+        void refresh_order_lanes();
+
         std::string order_type_to_string(OrderType type);
         std::string order_side_to_string(OrderSide side);
         Result<OrderResponse> post_signed_order(const SignedOrder &order, OrderType order_type,
@@ -478,6 +572,10 @@ namespace polymarket
             const std::string &json, const std::string &expected_asset_id = {});
         OrderResponse parse_order_response(const std::string &json);
         std::vector<OpenOrder> parse_open_orders(const std::string &json);
+
+        // Declared last so it is destroyed first, while the transport and
+        // credentials its loop uses are still alive.
+        std::unique_ptr<detail::OrderHeartbeats> order_heartbeats_;
     };
 
 } // namespace polymarket

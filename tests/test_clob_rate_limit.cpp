@@ -147,12 +147,12 @@ namespace clob_test
         environment.data_url = server.url();
         ClobClient client(environment);
         server.enqueue(R"({"error":"slow down"})", 429, {{"Retry-After", "0"}});
-        server.enqueue(R"([])");
+        server.enqueue(R"({"data":[],"pagination":{"has_more":false,"next_cursor":null}})");
         const auto positions = client.get_positions("0x1111111111111111111111111111111111111111");
         const auto requests = server.requests();
 
         return check(positions.empty() && requests.size() == 2 &&
-                         requests[1].target.rfind("/positions?", 0) == 0,
+                         requests[1].target.rfind("/v2/positions?", 0) == 0,
                      "Data API reads must retry a 429");
     }
 
