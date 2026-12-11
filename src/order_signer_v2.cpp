@@ -1,11 +1,15 @@
 #include "polymarket/order_signer.hpp"
 
+#include <ethash/keccak.hpp>
+
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstring>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 
 namespace polymarket
 {
@@ -18,58 +22,104 @@ namespace polymarket
             "uint256 makerAmount,uint256 takerAmount,uint8 side,uint8 signatureType,"
             "uint256 timestamp,bytes32 metadata,bytes32 builder)";
 
-        std::vector<uint8_t> encode_uint256(const std::string &value)
+        using Word = std::array<uint8_t, 32>;
+
+        uint8_t hex_nibble(char character)
         {
-            std::vector<uint8_t> result(32, 0);
-            if (value.empty())
-                return result;
+            if (character >= '0' && character <= '9') return static_cast<uint8_t>(character - '0');
+            if (character >= 'a' && character <= 'f') return static_cast<uint8_t>(character - 'a' + 10);
+            if (character >= 'A' && character <= 'F') return static_cast<uint8_t>(character - 'A' + 10);
+            throw std::invalid_argument("hex input contains a non-hexadecimal character");
+        }
 
-            if (value.size() >= 2 && value.substr(0, 2) == "0x")
+        // Decodes optionally 0x-prefixed hex into the last bytes of `output`
+        // (left padding stays zero). Returns the decoded byte count.
+        std::size_t decode_hex_right(std::string_view hex, uint8_t *output, std::size_t capacity)
+        {
+            if (hex.size() >= 2 && hex[0] == '0' && (hex[1] == 'x' || hex[1] == 'X'))
+                hex.remove_prefix(2);
+            if (hex.size() % 2 != 0)
+                throw std::invalid_argument("hex input must contain complete bytes");
+            const std::size_t bytes = hex.size() / 2;
+            if (bytes > capacity) return bytes;
+            uint8_t *target = output + (capacity - bytes);
+            for (std::size_t index = 0; index < bytes; ++index)
+                target[index] = static_cast<uint8_t>((hex_nibble(hex[2 * index]) << 4) |
+                                                     hex_nibble(hex[2 * index + 1]));
+            return bytes;
+        }
+
+        // ABI uint256 from a decimal string or a 0x-prefixed hex string.
+        void write_uint256(const std::string &value, uint8_t *output)
+        {
+            std::memset(output, 0, 32);
+            if (value.empty()) return;
+            if (value.size() >= 2 && value[0] == '0' && value[1] == 'x')
             {
-                auto bytes = from_hex(value);
-                if (bytes.size() > result.size())
+                if (decode_hex_right(value, output, 32) > 32)
                     throw std::invalid_argument("uint256 value exceeds 32 bytes");
-                const size_t offset = result.size() - bytes.size();
-                std::memcpy(result.data() + offset, bytes.data(), bytes.size());
-                return result;
+                return;
             }
-
             if (!std::all_of(value.begin(), value.end(),
                              [](char digit) { return digit >= '0' && digit <= '9'; }))
-            {
                 throw std::invalid_argument("uint256 value must be an unsigned decimal integer");
-            }
-            // Multiply-accumulate into the big-endian word: no allocation per digit.
-            for (const char digit : value)
+            // Eight little-endian 32-bit limbs, consuming up to nine digits per step.
+            std::array<uint64_t, 8> limbs{};
+            std::size_t at = 0;
+            while (at < value.size())
             {
-                unsigned carry = static_cast<unsigned>(digit - '0');
-                for (auto byte = result.rbegin(); byte != result.rend(); ++byte)
+                const std::size_t take = std::min<std::size_t>(9, value.size() - at);
+                uint64_t chunk = 0;
+                uint64_t scale = 1;
+                for (std::size_t index = 0; index < take; ++index)
                 {
-                    const unsigned next = static_cast<unsigned>(*byte) * 10 + carry;
-                    *byte = static_cast<uint8_t>(next & 0xff);
-                    carry = next >> 8;
+                    chunk = chunk * 10 + static_cast<uint64_t>(value[at + index] - '0');
+                    scale *= 10;
+                }
+                at += take;
+                uint64_t carry = chunk;
+                for (auto &limb : limbs)
+                {
+                    const uint64_t next = limb * scale + carry;
+                    limb = next & 0xffffffffULL;
+                    carry = next >> 32;
                 }
                 if (carry != 0) throw std::invalid_argument("uint256 value exceeds 32 bytes");
             }
-            return result;
+            for (std::size_t limb = 0; limb < limbs.size(); ++limb)
+            {
+                uint8_t *word = output + 28 - 4 * limb;
+                word[0] = static_cast<uint8_t>(limbs[limb] >> 24);
+                word[1] = static_cast<uint8_t>(limbs[limb] >> 16);
+                word[2] = static_cast<uint8_t>(limbs[limb] >> 8);
+                word[3] = static_cast<uint8_t>(limbs[limb]);
+            }
         }
 
-        std::vector<uint8_t> encode_address(const std::string &addr)
+        void write_address(const std::string &address, uint8_t *output)
         {
-            auto bytes = from_hex(addr);
-            if (bytes.size() != 20)
+            std::memset(output, 0, 32);
+            uint8_t bytes[20];
+            if (decode_hex_right(address, bytes, sizeof(bytes)) != sizeof(bytes))
                 throw std::invalid_argument("order address must be exactly 20 bytes");
-            std::vector<uint8_t> result(32, 0);
-            std::memcpy(result.data() + 12, bytes.data(), bytes.size());
-            return result;
+            std::memcpy(output + 12, bytes, sizeof(bytes));
         }
 
-        std::vector<uint8_t> encode_bytes32(const std::string &value)
+        void write_bytes32(const std::string &value, uint8_t *output)
         {
-            auto bytes = from_hex(value.empty() ? BYTES32_ZERO : value);
-            if (bytes.size() != 32)
+            if (value.empty())
+            {
+                std::memset(output, 0, 32);
+                return;
+            }
+            if (decode_hex_right(value, output, 32) != 32)
                 throw std::invalid_argument("bytes32 value must be exactly 32 bytes");
-            return bytes;
+        }
+
+        void write_small(unsigned value, uint8_t *output)
+        {
+            std::memset(output, 0, 32);
+            output[31] = static_cast<uint8_t>(value);
         }
 
         std::string strip_0x(const std::string &hex)
@@ -108,39 +158,25 @@ namespace polymarket
 
     std::array<uint8_t, 32> OrderSigner::hash_order_v2(const OrderData &order, const std::string &salt)
     {
-        std::vector<uint8_t> encoded;
-        encoded.reserve(32 * 12);
         static const auto type_hash = keccak256(V2_ORDER_TYPE);
-        encoded.insert(encoded.end(), type_hash.begin(), type_hash.end());
-
-        const auto fields = {
-            encode_uint256(salt),
-            encode_address(order.maker),
-            encode_address(order.signer),
-            encode_uint256(order.token_id),
-            encode_uint256(order.maker_amount),
-            encode_uint256(order.taker_amount),
-        };
-        for (const auto &field : fields)
-            encoded.insert(encoded.end(), field.begin(), field.end());
-
-        std::vector<uint8_t> side_enc(32, 0);
-        side_enc[31] = static_cast<uint8_t>(order.side);
-        encoded.insert(encoded.end(), side_enc.begin(), side_enc.end());
-
-        std::vector<uint8_t> sig_type_enc(32, 0);
-        sig_type_enc[31] = static_cast<uint8_t>(order.signature_type);
-        encoded.insert(encoded.end(), sig_type_enc.begin(), sig_type_enc.end());
-
-        const auto trailing = {
-            encode_uint256(order.timestamp),
-            encode_bytes32(order.metadata),
-            encode_bytes32(order.builder),
-        };
-        for (const auto &field : trailing)
-            encoded.insert(encoded.end(), field.begin(), field.end());
-
-        return keccak256(encoded);
+        std::array<uint8_t, 32 * 12> encoded;
+        uint8_t *field = encoded.data();
+        std::memcpy(field, type_hash.data(), 32);
+        write_uint256(salt, field += 32);
+        write_address(order.maker, field += 32);
+        write_address(order.signer, field += 32);
+        write_uint256(order.token_id, field += 32);
+        write_uint256(order.maker_amount, field += 32);
+        write_uint256(order.taker_amount, field += 32);
+        write_small(static_cast<unsigned>(order.side), field += 32);
+        write_small(static_cast<unsigned>(order.signature_type), field += 32);
+        write_uint256(order.timestamp, field += 32);
+        write_bytes32(order.metadata, field += 32);
+        write_bytes32(order.builder, field += 32);
+        const auto hash = ethash::keccak256(encoded.data(), encoded.size());
+        std::array<uint8_t, 32> result;
+        std::memcpy(result.data(), hash.bytes, result.size());
+        return result;
     }
 
     SignedOrder OrderSigner::sign_order(const OrderData &order, const std::string &exchange_address)
@@ -196,21 +232,21 @@ namespace polymarket
 
         SignedOrder signed_order;
         signed_order.salt = salt;
-        signed_order.maker = resolved.maker;
-        signed_order.signer = resolved.signer;
-        signed_order.taker = resolved.taker;
-        signed_order.token_id = resolved.token_id;
-        signed_order.maker_amount = resolved.maker_amount;
-        signed_order.taker_amount = resolved.taker_amount;
-        signed_order.expiration = resolved.expiration;
-        signed_order.nonce = resolved.nonce;
-        signed_order.fee_rate_bps = resolved.fee_rate_bps;
+        signed_order.maker = std::move(resolved.maker);
+        signed_order.signer = std::move(resolved.signer);
+        signed_order.taker = std::move(resolved.taker);
+        signed_order.token_id = std::move(resolved.token_id);
+        signed_order.maker_amount = std::move(resolved.maker_amount);
+        signed_order.taker_amount = std::move(resolved.taker_amount);
+        signed_order.expiration = std::move(resolved.expiration);
+        signed_order.nonce = std::move(resolved.nonce);
+        signed_order.fee_rate_bps = std::move(resolved.fee_rate_bps);
         signed_order.side = static_cast<int>(resolved.side);
         signed_order.signature_type = static_cast<int>(resolved.signature_type);
-        signed_order.timestamp = resolved.timestamp;
-        signed_order.metadata = resolved.metadata;
-        signed_order.builder = resolved.builder;
-        signed_order.signature = signature;
+        signed_order.timestamp = std::move(resolved.timestamp);
+        signed_order.metadata = std::move(resolved.metadata);
+        signed_order.builder = std::move(resolved.builder);
+        signed_order.signature = std::move(signature);
         return signed_order;
     }
 
@@ -239,9 +275,11 @@ namespace polymarket
         encoded.insert(encoded.end(), name_hash.begin(), name_hash.end());
         encoded.insert(encoded.end(), version_hash.begin(), version_hash.end());
 
-        auto chain_id_enc = encode_uint256(std::to_string(chain_id_));
-        auto verifying_contract_enc = encode_address(verifying_contract);
-        auto salt_enc = encode_bytes32(BYTES32_ZERO);
+        Word chain_id_enc;
+        Word verifying_contract_enc;
+        Word salt_enc{};
+        write_uint256(std::to_string(chain_id_), chain_id_enc.data());
+        write_address(verifying_contract, verifying_contract_enc.data());
         encoded.insert(encoded.end(), chain_id_enc.begin(), chain_id_enc.end());
         encoded.insert(encoded.end(), verifying_contract_enc.begin(), verifying_contract_enc.end());
         encoded.insert(encoded.end(), salt_enc.begin(), salt_enc.end());

@@ -1,7 +1,9 @@
 #include "polymarket/order_signer.hpp"
 
+#include <array>
 #include <functional>
 #include <iostream>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -207,6 +209,43 @@ int main()
             [&] { signer.sign_order_with_salt(overflow_token, kExchangeV2, "123456789"); }))
     {
         return 1;
+    }
+
+    // Decimal and hex encoders are separate paths; they must agree for random
+    // values of every width, including leading zeros.
+    std::mt19937_64 random(1212);
+    for (int round = 0; round < 64; ++round)
+    {
+        std::array<uint8_t, 32> value{};
+        const std::size_t width = 1 + static_cast<std::size_t>(round % 32);
+        for (std::size_t index = 32 - width; index < 32; ++index)
+            value[index] = static_cast<uint8_t>(random());
+        std::string decimal;
+        auto quotient = value;
+        bool nonzero = true;
+        while (nonzero)
+        {
+            unsigned remainder = 0;
+            nonzero = false;
+            for (auto &byte : quotient)
+            {
+                const unsigned current = remainder * 256 + byte;
+                byte = static_cast<uint8_t>(current / 10);
+                remainder = current % 10;
+                nonzero = nonzero || byte != 0;
+            }
+            decimal.insert(decimal.begin(), static_cast<char>('0' + remainder));
+        }
+        auto from_decimal = base_order(SignatureType::EOA);
+        from_decimal.token_id = std::string(round % 3, '0') + decimal;
+        auto from_hex_value = base_order(SignatureType::EOA);
+        from_hex_value.token_id = to_hex(value);
+        if (!expect_equal("random uint256 decimal matches hex",
+                          signer.sign_order_with_salt(from_decimal, kExchangeV2, "1").signature,
+                          signer.sign_order_with_salt(from_hex_value, kExchangeV2, "1").signature))
+        {
+            return 1;
+        }
     }
 
     auto short_metadata = base_order(SignatureType::EOA);

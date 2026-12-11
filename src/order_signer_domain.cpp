@@ -1,5 +1,7 @@
 #include "polymarket/order_signer.hpp"
 
+#include <ethash/keccak.hpp>
+
 #include <cstring>
 #include <stdexcept>
 #include <vector>
@@ -64,12 +66,12 @@ namespace polymarket
         const std::array<uint8_t, 32> &domain_hash,
         const std::array<uint8_t, 32> &struct_hash)
     {
-        std::vector<uint8_t> encoded;
-        encoded.reserve(66);
-        encoded.push_back(0x19);
-        encoded.push_back(0x01);
-        encoded.insert(encoded.end(), domain_hash.begin(), domain_hash.end());
-        encoded.insert(encoded.end(), struct_hash.begin(), struct_hash.end());
-        return keccak256(encoded);
+        uint8_t encoded[66] = {0x19, 0x01};
+        std::memcpy(encoded + 2, domain_hash.data(), 32);
+        std::memcpy(encoded + 34, struct_hash.data(), 32);
+        const auto hash = ethash::keccak256(encoded, sizeof(encoded));
+        std::array<uint8_t, 32> result;
+        std::memcpy(result.data(), hash.bytes, result.size());
+        return result;
     }
 } // namespace polymarket
