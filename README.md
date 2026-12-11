@@ -187,7 +187,14 @@ ws.connect();
 
 `OrderbookManager` builds on this: it keeps sorted books per token, sends real
 subscribe/unsubscribe operations, and restores the token set after reconnect.
+It follows the market feed's `epoch`/`seq` sequencing: stale snapshots and
+duplicate deltas are dropped, and a gap triggers a resnapshot.
 `WebSocketStats` counts reconnects, dropped messages, parse errors, and bytes.
+
+For the lowest latency, set `WebSocketOptions::inline_dispatch` (or
+`Config::ws_inline_dispatch` for `OrderbookManager`). Frames are then parsed and
+handed to your callbacks on the socket thread, with no copy or thread hop. Keep
+those callbacks short, because a slow callback delays reading the socket.
 
 ### Keep connections warm
 
@@ -260,6 +267,23 @@ real funds. API keys are per environment. Copy a preset and override fields to
 target a fork or a local server. The string constructors
 (`ClobClient(base_url, 137, ...)`) override only the production CLOB host and
 accept only chain 137.
+### Send many orders in parallel
+
+```cpp
+client.set_order_connections(4);                    // 4 warm keep-alive connections
+auto signed_orders = client.create_orders(params);  // signs on every core
+
+std::vector<polymarket::BatchOrderEntry> batch;
+for (const auto &order : signed_orders)
+    if (order) batch.emplace_back(order.value(), polymarket::OrderType::GTC);
+auto responses = client.post_orders(batch);         // any size, input order kept
+```
+
+`post_orders` splits the list into `/orders` requests of 15 (the API limit) and
+sends them concurrently. With order connections reserved, `post_order` and the
+cancel calls lease a connection per request, so several trading threads no
+longer queue behind one socket. Without them, order traffic uses the client's
+single dedicated order connection.
 
 ### Route traffic through a proxy or VPN interface
 
@@ -388,9 +412,14 @@ Apple M4 Max, real-length 77-digit token IDs:
 
 | Workload                                        | Time per operation |
 | ----------------------------------------------- | ------------------ |
-| Parse + apply a 2-change `price_change` message | 3.4 µs             |
-| Parse + apply a 100-level book snapshot         | 28.7 µs            |
-| Sign a CLOB V2 order (EIP-712, secp256k1)       | 15.6 µs            |
+| Parse + apply a 2-change `price_change` message | 0.41 µs            |
+| Parse + apply a 100-level book snapshot         | 3.7 µs             |
+| Sign a CLOB V2 order (EIP-712, secp256k1)       | 13.3 µs            |
+| Serialize a `POST /order` body                  | 0.31 µs            |
+
+Signing is bounded by the secp256k1 signature itself, which takes most of that
+time. Over loopback, `post_order` adds a few microseconds to a bare libcurl POST
+on the same connection.
 
 Methodology and how to compare branches: [docs/benchmarks.md](docs/benchmarks.md).
 
@@ -403,6 +432,7 @@ Methodology and how to compare branches: [docs/benchmarks.md](docs/benchmarks.md
 | [Position operations](docs/position-operations.md)   | Split, merge, redeem, approvals, Safe relayer          |
 | [Polygon indexing](docs/polygon-indexing.md)         | JSON-RPC watchers, persistent indexer, reorg handling  |
 | [CLOB V2 migration](docs/clob-v2-migration.md)       | V2 order signing and exchange contracts                |
+| [Protocol V2 markets](docs/protocol-v2-markets.md)   | Trading V2 markets alongside CTF markets               |
 | [Benchmarks](docs/benchmarks.md)                     | Benchmark targets and methodology                      |
 | [Migration guide](docs/migration.md)                 | Upgrading between major versions                       |
 | [v4.0.0 release notes](docs/releases/v4.0.0.md)      | New APIs, compatibility changes, and validation limits |

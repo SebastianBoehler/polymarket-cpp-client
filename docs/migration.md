@@ -3,6 +3,45 @@
 Rebuild consumers against matching headers and libraries whenever you upgrade.
 Release notes for each version live in [`docs/releases/`](releases/).
 
+## Data API v2 (unreleased)
+
+Polymarket retired Data API v1 and the CLOB `/prices-history` route; both now
+return HTTP 410. `get_positions`, `get_redeemable_positions`, and
+`get_mergeable_positions` read `GET /v2/positions` and follow its cursors.
+`positions_pager`, `redeemable_positions_pager`, and
+`mergeable_positions_pager` now take a `PageRequest` to resume instead of an
+offset, because the v2 endpoint pages with cursors. The
+`Position` layout is unchanged: `asset` holds `token_id`, `size` holds
+`current_size`, `initial_value` holds `entry_cost_usdc`, `cash_pnl` holds
+`unrealized_pnl`, `total_bought` holds `total_size` (shares), and `cur_price`
+holds `current_price`. `end_date` is now `YYYY-MM-DD`, null descriptive fields
+become empty strings, and an unlabeled outcome reports `outcome_index` 999.
+
+`get_prices_history` reads `GET /v2/prices-history` from the Data API. Absolute
+windows are limited to 15 days. `fidelity` is still minutes but is sent as
+`bucket_seconds`; its default is now empty, letting the API choose a bucket,
+and the API's per-interval minimums apply (10 minutes for `max`, `all`, and
+`1m`; 5 for `1w`). Invalid tokens, windows, intervals, or fidelity values throw
+`std::invalid_argument` before any request.
+
+## Latency and order concurrency (unreleased)
+
+Source compatible, but `WebSocketOptions`, `Config`, and `ClobClient` gained
+members, so rebuild everything that includes the headers.
+
+- `OrderbookManager` now honors the market feed's `epoch` and `seq` fields.
+  Stale snapshots and duplicate deltas are ignored. A sequence gap or epoch
+  change drops that book and requests a fresh snapshot, so expect brief
+  resnapshots where a feed skips messages. Unsequenced feeds behave as before.
+- Market frames are parsed strictly. Frames that repeat a field or carry a
+  malformed `epoch` or `seq` are counted as parse errors instead of being
+  applied.
+- `post_orders` accepts any number of orders and sends them in requests of at
+  most 15, the API limit. Previously, a longer list went out as one request,
+  which the API rejects.
+- New opt-ins: `WebSocketOptions::inline_dispatch`,
+  `Config::ws_inline_dispatch`, `ClobClient::set_order_connections`, and
+  `ClobClient::create_orders`. Defaults keep the previous threading behavior.
 ## v4
 
 The string-based `ClobClient` constructors now accept only chain 137. Code such
