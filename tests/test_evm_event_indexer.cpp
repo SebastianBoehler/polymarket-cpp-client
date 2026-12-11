@@ -210,7 +210,12 @@ int main()
         require(advanced_cursor && advanced_cursor->block_complete &&
                     advanced_cursor->block_number == 106,
                 "later live head must reconcile the newly confirmed range");
+        const auto before_later = handed_off_count.load();
         handoff_transport->emit(make_indexer_log(108, 0, 0, "0xlater"));
+        // Live deliveries are held while reconciliation runs. Deliver 0xlater
+        // before the next head so the 173 checkpoint prunes its dedup entry.
+        require(wait_for_indexer([&]() { return handed_off_count.load() == before_later + 1; }),
+                "live log should deliver before the next head reconciles");
 
         for (uint64_t block = 109; block <= 175; ++block)
             handoff_transport->emit(make_indexer_log(block, 0, 0, "0x" + std::to_string(block)));
