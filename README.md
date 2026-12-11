@@ -257,7 +257,8 @@ std::cout << "avg order latency: " << client.get_order_connection_stats().avg_la
 
 Orders and cancellations use their own connection, so they never wait behind
 book or market-data reads. `get_order_connection_stats()` reports that
-connection; `get_connection_stats()` reports reads.
+connection; `get_connection_stats()` reports reads. `start_heartbeat` only
+keeps these connections open; it does not protect orders (see below).
 
 Order helpers round prices, sizes, and maker/taker amounts to the market's tick
 size. Leave `tick_size` empty to resolve it from the client's metadata cache.
@@ -325,6 +326,24 @@ sends them concurrently. With order connections reserved, `post_order` and the
 cancel calls lease a connection per request, so several trading threads no
 longer queue behind one socket. Without them, order traffic uses the client's
 single dedicated order connection.
+
+### Cancel orders if your process stops
+
+```cpp
+client.start_order_heartbeats(std::chrono::seconds(5),
+                              [](const polymarket::SdkError &error)
+                              { /* stop quoting, then reconcile open orders */ });
+// ... trade ...
+client.cancel_all();             // cancel and verify before stopping
+client.stop_order_heartbeats();
+```
+
+Order heartbeats (`POST /v1/heartbeats`) are opt-in. After the first accepted
+heartbeat, the server tries to cancel every open order of the API key once
+10 seconds pass without another one. Stopping the loop or destroying the client
+does not disarm that deadline. The loop chains the rotating heartbeat ID and
+recovers from an ID mismatch; `send_order_heartbeat()` sends a single one. Use
+one sender per API key.
 
 ### Route traffic through a proxy or VPN interface
 

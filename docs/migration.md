@@ -33,6 +33,29 @@ and the API's per-interval minimums apply (10 minutes for `max`, `all`, and
 `1m`; 5 for `1w`). Invalid tokens, windows, intervals, or fidelity values throw
 `std::invalid_argument` before any request.
 
+## CLOB changes of December 14, 2026 (unreleased)
+
+Source compatible. `ClobClient` gained a member, so rebuild consumers.
+
+- `GET /data/orders` now rejects `asset_id` without `market`. Filter by asset
+  with `get_open_orders_result(OpenOrderFilter{market, asset_id})` or the
+  matching `open_orders_pager` overload. An asset-only filter fails with
+  `InvalidArgument` before any request. Braced calls such as
+  `get_open_orders({})` or `get_open_orders({"0x..."})` are now ambiguous;
+  pass a `std::string` or no argument.
+- `associate_trades` and every `fee_rate_bps` field are deprecated but still
+  parsed. Track fills with `size_matched` and trades, and read fees from the
+  market fee schedule.
+- New opt-in order-safety heartbeats: `send_order_heartbeat`,
+  `start_order_heartbeats`, and `stop_order_heartbeats`. `start_heartbeat` is
+  unchanged and still only keeps HTTP connections warm.
+- `UserStream` treats a `Channel buffer full` close as a gap, whatever its close
+  code, and reconnects instead of reporting a credential rejection. Reconcile in
+  `on_stream_recovered` as before.
+- `TradeStatusTracker` no longer lets a late `FAILED` replace `CONFIRMED`. On
+  NEX a `FAILED` fill can still be confirmed later, so check `get_trade` before
+  treating a `TransactionFailed` settlement as final.
+
 ## Latency and order concurrency (unreleased)
 
 Source compatible, but `WebSocketOptions`, `Config`, and `ClobClient` gained
