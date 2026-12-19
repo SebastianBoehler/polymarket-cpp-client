@@ -85,6 +85,7 @@ jobs:
 
   shared-library:
     name: macos-15 shared library with fuzzers
+    if: github.event_name != 'schedule'
     runs-on: macos-15
     env:
       UBSAN_OPTIONS: print_stacktrace=1
